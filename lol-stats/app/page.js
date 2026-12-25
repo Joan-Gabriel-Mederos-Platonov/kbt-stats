@@ -6,6 +6,8 @@ import { LfgBar, ProfileLine, GoalBar, PTag, MaintenanceScreen } from './communi
 import { COMMUNITY_CSS } from './community-css';
 import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBanner, LastGames, Awards, LpChart, RolesGrid, Partners } from './extras';
 import { PAGE_CSS } from './pagecss';
+import { HEXTECH_CSS } from './hextech-css';
+import { Rift } from './rift';
 import { Defer, Lazy, part } from './lazy';
 import { Empty } from './empty';
 import { useDialog } from './a11y';
@@ -446,6 +448,8 @@ export default function Home() {
     <>
       <style>{COMMUNITY_CSS}</style>
       <style>{PAGE_CSS}</style>
+      <style>{HEXTECH_CSS}</style>
+      <Rift />
       <MaintenanceScreen kind="members" pw={pw} setPw={setPw} onLogin={login} onMember={() => setMemberOpen(true)} msg={msg} />
       {memberOpen && <Lazy h={0}><MemberModal me={null} tags={{}} champs={[]} players={[]} onClose={() => setMemberOpen(false)} onChange={refreshAll} /></Lazy>}
     </>
@@ -600,6 +604,8 @@ export default function Home() {
       </div>
       <style>{COMMUNITY_CSS}</style>
       <style>{PAGE_CSS}</style>
+      <style>{HEXTECH_CSS}</style>
+      <Rift />
       <div className="rails" aria-hidden="true">
         <div className="rail l"><i className="fill" /><b className="gem" /></div>
         <div className="rail r"><i className="fill" /><b className="gem" /></div>
@@ -649,7 +655,7 @@ export default function Home() {
         </div>
         <button className={`cta ${busy ? 'busy' : ''}`} onClick={() => refresh()} disabled={busy} aria-label={busy ? 'Actualizando datos' : 'Actualizar datos'}><span className="lbl">{busy ? 'Actualizando…' : 'Actualizar'}</span><span className="ric" aria-hidden="true">⟳</span></button>
       </nav>
-    <main id="top" tabIndex={-1}>
+    <main id="top" tabIndex={-1} data-mode={mode}>
       <header className="top">
         <div>
           <h1 className="mark">KBT</h1>
