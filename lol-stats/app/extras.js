@@ -26,8 +26,11 @@ export function FormDots({ p }) {
 
 /* ---------- Últimas partidas del grupo en el modo elegido ---------- */
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const LG_SHORT = 5; // partidas a la vista antes de pulsar «Ver las 10»
 export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
-  const games = list || [];
+  const [open, setOpen] = useState(false);
+  const total = list?.length || 0;
+  const games = open ? list || [] : (list || []).slice(0, LG_SHORT);
   return (
     <>
       <div className="lg-head">
@@ -36,7 +39,7 @@ export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
       </div>
       {!games.length && <Empty title={`Sin partidas en ${modeName}`} hint="Aparecerán aquí en cuanto alguien del grupo juegue una y se descargue." />}
       {games.length > 0 && (
-        <ol className="lg" style={{ '--rows': Math.ceil(games.length / 2) }}>
+        <ol className="lg" id="lg-list" style={{ '--rows': Math.ceil(games.length / 2) }}>
           {games.map((g) => {
             const won = g.pl.filter((p) => p.w).length;
             const res = won === g.pl.length ? 'w' : won ? 'mix' : 'l'; // mix: miembros del grupo en equipos contrarios
@@ -47,7 +50,7 @@ export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
                   {g.s > 0 && <span title="Duración">{clock(g.s)}</span>}
                   <time dateTime={new Date(g.t).toISOString()} title={new Date(g.t).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}>{ago(now - g.t - g.s * 1000)}</time>
                 </div>
-                <ul className={`lg-p ${g.pl.length > 2 ? 'many' : ''}`}>
+                <ul className={`lg-p ${g.pl.length > 2 ? 'many' : g.pl.length === 1 ? 'one' : ''}`}>
                   {g.pl.map((p) => (
                     <li key={p.id} className={res === 'mix' ? (p.w ? 'w' : 'l') : ''} title={`${p.n} · ${p.c}${res === 'mix' ? ` · ${p.w ? 'Victoria' : 'Derrota'}` : ''}`}>
                       <img src={iconUrl(ver, p.c)} alt={p.c} width="36" height="36" loading="lazy" onError={hide} />
@@ -55,6 +58,7 @@ export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
                         <button type="button" className="plink" title={canOpen ? `Ver ficha de ${nick(p.n)}` : 'Entra como miembro para ver la ficha'} onClick={() => onOpen(p.m)}>{nick(p.n)}</button>
                         <small><b>{p.k}/{p.d}/{p.a}</b> <span className="lg-k">{kdaOf(p.k, p.d, p.a)} KDA</span></small>
                       </span>
+                      {g.pl.length === 1 && <span className="lg-c"><b>{p.c}</b>{ROLE[p.r] && <small>{ROLE[p.r]}</small>}</span>}
                     </li>
                   ))}
                 </ul>
@@ -63,6 +67,7 @@ export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
           })}
         </ol>
       )}
+      {total > LG_SHORT && <button type="button" className="mini lg-more" aria-expanded={open} aria-controls="lg-list" onClick={() => setOpen(!open)}>{open ? 'Ver menos' : `Ver las ${total}`}</button>}
     </>
   );
 }

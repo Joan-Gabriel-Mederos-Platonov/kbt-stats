@@ -1,7 +1,7 @@
 // Estilos propios de la página principal (se cargan junto con la página)
 export const PAGE_CSS = `
 /* Últimas partidas: dos columnas en escritorio (se leen de arriba abajo), una en móvil */
-.lg-head{display:flex;align-items:center;gap:16px;margin:26px 0 14px}
+.lg-head{display:flex;align-items:center;gap:16px;margin:58px 0 18px}
 .lg-head .sec{flex:1;min-width:0;margin:0}
 .lg-sync{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.86rem;font-variant-numeric:tabular-nums}
 .lg-sync i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--win)}
@@ -24,10 +24,15 @@ export const PAGE_CSS = `
 .lg-p .plink{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg-p small{color:var(--muted);font-size:.78rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lg-p small b{color:var(--text)}
+/* Un solo jugador: sobra sitio, así que se añaden el campeón y la línea */
+.lg-p.one{grid-template-columns:minmax(0,1fr)}
+.lg-p.one li>span:first-of-type{flex:0 1 150px}
+.lg-c b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-more{display:block;margin:12px auto 0;padding:7px 18px;font-size:.86rem}
 [data-theme="light"] .lg-g{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 10%,transparent),transparent 45%),rgba(255,255,255,.78)}
 @media (max-width:1000px){.lg{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:minmax(0,1fr)}}
 @media (max-width:620px){
-  .lg-head{flex-wrap:wrap;gap:6px 16px}
+  .lg-head{flex-wrap:wrap;gap:6px 16px;margin:46px 0 14px}
   .lg-head .sec{flex-basis:100%}
   .lg-head .sec::after{display:none}
   .lg-sync:empty{display:none}

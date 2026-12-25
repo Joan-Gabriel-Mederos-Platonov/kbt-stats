@@ -66,7 +66,7 @@ function AppPromo() {
   );
 }
 
-const SECTIONS = [['partidas', 'Partidas'], ['ranking', 'Ranking'], ['winrates', 'Winrates'], ['maestrias', 'Maestrías'], ['campeones', 'Campeones'], ['roles', 'Roles'], ['duos', 'Duos'], ['combos', 'Combos'], ['ideal', 'Equipo ideal'], ['premios', 'Premios'], ['objetivos', 'Objetivos'], ['retos', 'Retos'], ['trivia', 'Trivia'], ['evolucion', 'Evolución'], ['carrera', 'Carrera'], ['mes', 'Mes a mes'], ['tilt', 'Rachas'], ['horarios', 'Horarios'], ['comparador', 'Comparar'], ['resumen', 'Resumen'], ['temporadas', 'Temporadas'], ['kbt', 'KBT'], ['integrantes', 'Integrantes']];
+const SECTIONS = [['ranking', 'Ranking'], ['partidas', 'Partidas'], ['winrates', 'Winrates'], ['maestrias', 'Maestrías'], ['campeones', 'Campeones'], ['roles', 'Roles'], ['duos', 'Duos'], ['combos', 'Combos'], ['ideal', 'Equipo ideal'], ['premios', 'Premios'], ['objetivos', 'Objetivos'], ['retos', 'Retos'], ['trivia', 'Trivia'], ['evolucion', 'Evolución'], ['carrera', 'Carrera'], ['mes', 'Mes a mes'], ['tilt', 'Rachas'], ['horarios', 'Horarios'], ['comparador', 'Comparar'], ['resumen', 'Resumen'], ['temporadas', 'Temporadas'], ['kbt', 'KBT'], ['integrantes', 'Integrantes']];
 const WIDE_IDS = ['roles', 'objetivos']; // en pantallas muy anchas salen en la barra, no en «Más»
 const MORE_IDS = ['roles', 'trivia', 'carrera', 'mes', 'tilt', 'horarios', 'resumen', 'temporadas', 'objetivos', 'retos', 'kbt', 'integrantes']; // en escritorio van dentro de «Más»
 // Integrantes con vídeo de presentación: nombre (para buscar la cuenta) y archivo en /public
@@ -671,8 +671,6 @@ export default function Home() {
       {data.unresolved?.length > 0 && <div className="notice">Cuentas sin vincular: {data.unresolved.join(', ')}. Revisa que el Riot ID esté bien escrito.</div>}
 
       {comm.maintenance && <div className="mnt-bar" role="status"><b>🔒 La web está cerrada al público.</b><span className="dim">Solo la ves tú como administrador.</span><button type="button" className="mini" onClick={openAdmin}>Gestionar</button></div>}
-      <LastGames list={data.lastGames?.[mode]} modeName={modeName} ver={ver} now={now} sync={sync} canOpen={!!mem} onOpen={openProfile} />
-
       <LiveBanner live={live} players={players} champById={champById} />
       {mem && <Lazy h={0}><FavStrip favs={comm.myFavs} players={players} stats={comm.stats} curOf={curOf} ver={ver} tagOf={tagOf} onEdit={() => { setMemberTab('favoritos'); setMemberOpen(true); }} /></Lazy>}
       <LfgBar lfg={comm.lfg} players={players} me={mem} now={now} onChange={loadTags} />
@@ -708,6 +706,8 @@ export default function Home() {
           })}
         </section>
       )}
+
+      <LastGames list={data.lastGames?.[mode]} modeName={modeName} ver={ver} now={now} sync={sync} canOpen={!!mem} onOpen={openProfile} />
 
       <h2 className="sec" id="semana">Resumen de la semana</h2>
       <WeekRecap players={players} mode={mode} pick={acct} altSw={altSwitch} />
