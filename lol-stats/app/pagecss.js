@@ -28,9 +28,9 @@ export const PAGE_CSS = `
 .lg-p.one{grid-template-columns:minmax(0,1fr)}
 .lg-p.one li>span:first-of-type{flex:0 1 150px}
 .lg-c b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lg-more{display:block;margin:12px auto 0;padding:7px 18px;font-size:.86rem}
+.lg-more{display:none;margin:12px auto 0;padding:7px 18px;font-size:.86rem}
 [data-theme="light"] .lg-g{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 10%,transparent),transparent 45%),rgba(255,255,255,.78)}
-@media (max-width:1000px){.lg{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){.lg{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:minmax(0,1fr)}.lg:not(.open)>li:nth-child(n+7){display:none}.lg-more{display:block}}
 @media (max-width:620px){
   .lg-head{flex-wrap:wrap;gap:6px 16px;margin:46px 0 14px}
   .lg-head .sec{flex-basis:100%}

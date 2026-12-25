@@ -143,7 +143,7 @@ function buildInsights(rows, byPuuid) {
 }
 
 // ---------- «Últimas partidas»: las más recientes de cada modo clasificatorio ----------
-const LAST_N = 10;
+const LAST_N = 12;
 async function buildLastGames(sb, rows, byPuuid) {
   const out = {};
   for (const q of RANKED_Q) {

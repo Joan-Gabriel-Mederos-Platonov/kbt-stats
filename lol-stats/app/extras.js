@@ -26,11 +26,10 @@ export function FormDots({ p }) {
 
 /* ---------- Últimas partidas del grupo en el modo elegido ---------- */
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const LG_SHORT = 5; // partidas a la vista antes de pulsar «Ver las 10»
+const LG_SHORT = 6; // en móvil, partidas a la vista antes de pulsar «Ver las 12» (en escritorio salen todas; ver .lg en pagecss.js)
 export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
   const [open, setOpen] = useState(false);
-  const total = list?.length || 0;
-  const games = open ? list || [] : (list || []).slice(0, LG_SHORT);
+  const games = list || [];
   return (
     <>
       <div className="lg-head">
@@ -39,7 +38,7 @@ export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
       </div>
       {!games.length && <Empty title={`Sin partidas en ${modeName}`} hint="Aparecerán aquí en cuanto alguien del grupo juegue una y se descargue." />}
       {games.length > 0 && (
-        <ol className="lg" id="lg-list" style={{ '--rows': Math.ceil(games.length / 2) }}>
+        <ol className={`lg ${open ? 'open' : ''}`} id="lg-list" style={{ '--rows': Math.ceil(games.length / 2) }}>
           {games.map((g) => {
             const won = g.pl.filter((p) => p.w).length;
             const res = won === g.pl.length ? 'w' : won ? 'mix' : 'l'; // mix: miembros del grupo en equipos contrarios
@@ -67,7 +66,7 @@ export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
           })}
         </ol>
       )}
-      {total > LG_SHORT && <button type="button" className="mini lg-more" aria-expanded={open} aria-controls="lg-list" onClick={() => setOpen(!open)}>{open ? 'Ver menos' : `Ver las ${total}`}</button>}
+      {games.length > LG_SHORT && <button type="button" className="mini lg-more" aria-expanded={open} aria-controls="lg-list" onClick={() => setOpen(!open)}>{open ? 'Ver menos' : `Ver las ${games.length}`}</button>}
     </>
   );
 }
