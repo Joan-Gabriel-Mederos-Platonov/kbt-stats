@@ -6,6 +6,10 @@ import { LfgBar, ProfileLine, GoalBar, PTag, MaintenanceScreen } from './communi
 import { COMMUNITY_CSS } from './community-css';
 import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBanner, LastGames, Awards, LpChart, RolesGrid, Partners } from './extras';
 import { PAGE_CSS } from './pagecss';
+import { HEXTECH_CSS } from './hextech-css';
+import { Rift } from './rift';
+import { Devour, Slash } from './scenes';
+import { Fx } from './fx';
 import { Defer, Lazy, part } from './lazy';
 import { Empty } from './empty';
 import { useDialog } from './a11y';
@@ -322,7 +326,7 @@ export default function Home() {
   }, [data]);
 
   useEffect(() => {
-    // Solo barra de progreso del scroll (1 escritura por frame)
+    // Progreso del scroll: se escribe solo en las piezas que lo dibujan. En <html> obligaría a recalcular los estilos de toda la página en cada fotograma
     const root = document.documentElement;
     let raf = 0;
     const onScroll = () => {
@@ -330,7 +334,8 @@ export default function Home() {
       raf = requestAnimationFrame(() => {
         raf = 0;
         const h = root.scrollHeight - window.innerHeight;
-        root.style.setProperty('--sp', h > 0 ? String(window.scrollY / h) : '0');
+        const sp = h > 0 ? String(window.scrollY / h) : '0';
+        document.querySelectorAll('.nav .progress, .nav .brand, .rail .fill, .rail .gem').forEach((el) => el.style.setProperty('--sp', sp));
         // Lejos de la cabecera se pausan las animaciones decorativas (el brillo del título, los puntos que laten): no se ven y no hay que gastar en ellas
         const away = window.scrollY > 700;
         if (away !== root.classList.contains('away')) root.classList.toggle('away', away);
@@ -339,7 +344,7 @@ export default function Home() {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
-  }, []);
+  }, [!data]); // la barra se monta cuando llegan los datos
 
   // Quién está en partida (se comparte y se cachea en el servidor 2,5 min). Con la pestaña oculta no se pregunta.
   useEffect(() => {
@@ -446,6 +451,8 @@ export default function Home() {
     <>
       <style>{COMMUNITY_CSS}</style>
       <style>{PAGE_CSS}</style>
+      <style>{HEXTECH_CSS}</style>
+      <Rift />
       <MaintenanceScreen kind="members" pw={pw} setPw={setPw} onLogin={login} onMember={() => setMemberOpen(true)} msg={msg} />
       {memberOpen && <Lazy h={0}><MemberModal me={null} tags={{}} champs={[]} players={[]} onClose={() => setMemberOpen(false)} onChange={refreshAll} /></Lazy>}
     </>
@@ -600,6 +607,8 @@ export default function Home() {
       </div>
       <style>{COMMUNITY_CSS}</style>
       <style>{PAGE_CSS}</style>
+      <style>{HEXTECH_CSS}</style>
+      <Rift />
       <div className="rails" aria-hidden="true">
         <div className="rail l"><i className="fill" /><b className="gem" /></div>
         <div className="rail r"><i className="fill" /><b className="gem" /></div>
@@ -649,7 +658,8 @@ export default function Home() {
         </div>
         <button className={`cta ${busy ? 'busy' : ''}`} onClick={() => refresh()} disabled={busy} aria-label={busy ? 'Actualizando datos' : 'Actualizar datos'}><span className="lbl">{busy ? 'Actualizando…' : 'Actualizar'}</span><span className="ric" aria-hidden="true">⟳</span></button>
       </nav>
-    <main id="top" tabIndex={-1}>
+      <Fx />
+    <main id="top" tabIndex={-1} data-mode={mode}>
       <header className="top">
         <div>
           <h1 className="mark">KBT</h1>
@@ -760,6 +770,7 @@ export default function Home() {
       </table></div>
 
 
+      <Devour />
       <h2 className="sec" id="maestrias">Maestrías</h2>
       <div className="cards">
         {players.map((main) => { const p = pick('maestrias', main); return (
@@ -863,6 +874,7 @@ export default function Home() {
       <h2 className="sec" id="trivia">Trivia de la semana</h2>
       <Defer h={420}><Trivia players={players} ins={data.insights} /></Defer>
 
+      <Slash />
       <h2 className="sec" id="evolucion">Evolución de LP · {modeName}</h2>
       <LpChart players={players} mode={mode} />
 
