@@ -2,7 +2,7 @@
   --abyss: #010a13; --navy: #091428; --navy2: #0c1b2e; --line: #1b2a3a; --goldline: #4a3b17;
   --gold: #c8aa6e; --gold-hi: #f0e6d2; --gold-lo: #785a28; --cyan: #0ac8b9;
   --win: #0ac8b9; --loss: #e84057; --text: #e9e2d0; --muted: #8f9aa8;
-  --brand: var(--font-brand), 'Times New Roman', serif; --body: var(--font-body), system-ui, sans-serif; --head: var(--font-head), Georgia, serif;
+  --brand: var(--font-brand), 'Times New Roman', serif; --body: var(--font-body-ext), var(--font-body), system-ui, sans-serif; --head: var(--font-head-ext), var(--font-head), Georgia, serif;
 }
 * { box-sizing: border-box; }
 html { background: var(--abyss); }

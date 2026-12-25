@@ -1,5 +1,51 @@
 // Estilos propios de la página principal (se cargan junto con la página)
 export const PAGE_CSS = `
+/* Últimas partidas: dos columnas en escritorio (se leen de arriba abajo), una en móvil */
+.lg-head{display:flex;align-items:center;gap:16px;margin:58px 0 18px}
+.lg-head .sec{flex:1;min-width:0;margin:0}
+.lg-sync{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.86rem;font-variant-numeric:tabular-nums}
+.lg-sync i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--win)}
+.lg-sync.err i{background:var(--loss)}
+.lg-sync.busy i{width:12px;height:12px;background:none;border:2px solid var(--goldline);border-top-color:var(--win);animation:lgspin .8s linear infinite}
+@keyframes lgspin{to{transform:rotate(360deg)}}
+.lg,.lg-p{list-style:none;margin:0;padding:0}
+.lg{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);grid-auto-columns:minmax(0,1fr);gap:8px 14px}
+.lg-g{--rc:var(--win);display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;padding:9px 14px;border:1px solid var(--goldline);border-radius:var(--r);background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 13%,transparent),transparent 45%),rgba(9,20,40,.72);box-shadow:inset 3px 0 0 var(--rc)}
+.lg-g.l{--rc:var(--loss)}
+.lg-g.mix{--rc:var(--gold)}
+.lg-r{display:grid;color:var(--muted);font-size:.82rem;line-height:1.35;font-variant-numeric:tabular-nums}
+.lg-r b{color:var(--rc);font-size:.95rem}
+.lg-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px 12px}
+.lg-p li{display:flex;align-items:center;gap:9px;min-width:0}
+.lg-p li>span{display:grid;min-width:0;line-height:1.3}
+.lg-p img{flex:none;border:1px solid var(--goldline);background:var(--abyss)}
+.lg-p li.w img{border-color:var(--win)}
+.lg-p li.l img{border-color:var(--loss)}
+.lg-p .plink{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-p small{color:var(--muted);font-size:.78rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lg-p small b{color:var(--text)}
+/* Un solo jugador: sobra sitio, así que se añaden el campeón y la línea */
+.lg-p.one{grid-template-columns:minmax(0,1fr)}
+.lg-p.one li>span:first-of-type{flex:0 1 150px}
+.lg-c b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-more{display:none;margin:12px auto 0;padding:7px 18px;font-size:.86rem}
+[data-theme="light"] .lg-g{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 10%,transparent),transparent 45%),rgba(255,255,255,.78)}
+@media (max-width:1000px){.lg{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:minmax(0,1fr)}.lg:not(.open)>li:nth-child(n+7){display:none}.lg-more{display:block}}
+@media (max-width:620px){
+  .lg-head{flex-wrap:wrap;gap:6px 16px;margin:46px 0 14px}
+  .lg-head .sec{flex-basis:100%}
+  .lg-head .sec::after{display:none}
+  .lg-sync:empty{display:none}
+  .lg-g{grid-template-columns:minmax(0,1fr);gap:7px;padding:9px 12px}
+  .lg-r{display:flex;align-items:baseline;gap:10px}
+  .lg-r time{margin-left:auto}
+  /* Partidas con 3 o más miembros: tres por línea, sin el KDA calculado */
+  .lg-p.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px}
+  .lg-p.many li{gap:6px}
+  .lg-p.many img{width:28px;height:28px}
+  .lg-p.many .plink{font-size:.84rem}
+  .lg-p.many .lg-k{display:none}
+}
 /* Celda de jugador: nombre y etiqueta arriba, botón de cuenta debajo (así la fila no se alarga al ver la secundaria) */
 .c-who .wbox{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
 .c-who .wline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
