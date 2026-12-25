@@ -8,6 +8,8 @@ import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBann
 import { PAGE_CSS } from './pagecss';
 import { HEXTECH_CSS } from './hextech-css';
 import { Rift } from './rift';
+import { Devour, Slash } from './scenes';
+import { Fx } from './fx';
 import { Defer, Lazy, part } from './lazy';
 import { Empty } from './empty';
 import { useDialog } from './a11y';
@@ -655,6 +657,7 @@ export default function Home() {
         </div>
         <button className={`cta ${busy ? 'busy' : ''}`} onClick={() => refresh()} disabled={busy} aria-label={busy ? 'Actualizando datos' : 'Actualizar datos'}><span className="lbl">{busy ? 'Actualizando…' : 'Actualizar'}</span><span className="ric" aria-hidden="true">⟳</span></button>
       </nav>
+      <Fx />
     <main id="top" tabIndex={-1} data-mode={mode}>
       <header className="top">
         <div>
@@ -766,6 +769,7 @@ export default function Home() {
       </table></div>
 
 
+      <Devour />
       <h2 className="sec" id="maestrias">Maestrías</h2>
       <div className="cards">
         {players.map((main) => { const p = pick('maestrias', main); return (
@@ -869,6 +873,7 @@ export default function Home() {
       <h2 className="sec" id="trivia">Trivia de la semana</h2>
       <Defer h={420}><Trivia players={players} ins={data.insights} /></Defer>
 
+      <Slash />
       <h2 className="sec" id="evolucion">Evolución de LP · {modeName}</h2>
       <LpChart players={players} mode={mode} />
 

@@ -1,6 +1,11 @@
+import { SCENES_CSS } from './scenes-css';
+
 // Capa visual Hextech / Grieta del Invocador. Solo CSS: se carga después de PAGE_CSS y no contiene lógica.
 // Oro = rango y selección. Cian arcano = energía y victoria. En lo que se mueve: solo transform, opacity y clip-path.
 const RUNE = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Ccircle cx='200' cy='200' r='196'/%3E%3Ccircle cx='200' cy='200' r='178' stroke-width='7' stroke-dasharray='2 13.53'/%3E%3Ccircle cx='200' cy='200' r='160'/%3E%3Cpath d='M200 40 338.6 120V280L200 360 61.4 280V120Z'/%3E%3Cpath d='M200 40 338.6 280H61.4ZM200 360 61.4 120H338.6Z' stroke-width='.8'/%3E%3Ccircle cx='200' cy='200' r='80'/%3E%3Cpath d='M200 146 222 200 200 254 178 200Z'/%3E%3C/svg%3E\")";
+
+// Gema con alas que remata el filo de la barra (dibujo propio)
+const GEM = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 18' fill='none'%3E%3Cpath d='M0 9H42L52 14H60L66 9M150 9H108L98 14H90L84 9' stroke='%23c89b3c'/%3E%3Cpath d='M50 9H62M100 9H88' stroke='%23c89b3c' stroke-opacity='.6'/%3E%3Cpath d='M75 1 85 9 75 17 65 9Z' fill='%23051a26' stroke='%23e3c170' stroke-width='1.2'/%3E%3Cpath d='M75 4.5 80.5 9 75 13.5 69.5 9Z' fill='%230ac8b9'/%3E%3Cpath d='M75 4.5 80.5 9 75 9Z' fill='%23a8fff5'/%3E%3C/svg%3E\")";
 
 export const HEXTECH_CSS = `
 :root{
@@ -14,12 +19,13 @@ export const HEXTECH_CSS = `
 
 /* ---------- Atmósfera ---------- */
 /* body pintaba su fondo por encima de la capa ambiental: con su propio contexto, el fondo animado por fin se ve */
-body{isolation:isolate;background:radial-gradient(1200px 560px at 50% -160px,rgba(10,200,185,.10),transparent 70%),linear-gradient(180deg,#04111f 0,var(--abyss) 900px)}
+body{isolation:isolate;background:radial-gradient(1200px 560px at 50% -160px,rgba(10,200,185,.10),transparent 70%),linear-gradient(180deg,#04111f 0,var(--abyss) 900px) no-repeat var(--abyss)}
 [data-theme="light"] body{background:radial-gradient(1200px 560px at 50% -160px,rgba(10,168,156,.10),transparent 70%),var(--abyss)}
 .aurora::before{left:-30vmax;top:-34vmax;background:radial-gradient(circle,rgba(10,200,185,.10),transparent 62%)}
 .aurora::after{right:-30vmax;top:16vmax;background:radial-gradient(circle,rgba(3,120,171,.13),transparent 62%)}
 /* La antigua rejilla pasa a ser neblina de la Grieta */
-.aurora .grid{inset:auto -30% 0;height:46vh;opacity:1;-webkit-mask-image:none;mask-image:none;background:
+/* Sobresale por abajo: al flotar dejaba ver una franja del color antiguo en el borde de la pantalla */
+.aurora .grid{inset:auto -30% -8vh;height:54vh;opacity:1;-webkit-mask-image:none;mask-image:none;background:
   radial-gradient(38% 60% at 22% 78%,rgba(120,190,205,.075),transparent 70%),
   radial-gradient(44% 52% at 58% 88%,rgba(90,160,190,.07),transparent 70%),
   radial-gradient(34% 56% at 86% 74%,rgba(200,155,60,.045),transparent 70%)}
@@ -88,27 +94,67 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 input,select{caret-color:var(--cyan)}
 
 /* ---------- Barra superior ---------- */
-.nav{border-bottom-color:transparent;box-shadow:none}
-.nav.solid{background:rgba(3,12,23,.985);border-bottom-color:var(--edge);box-shadow:0 12px 28px -14px rgba(0,0,0,.7)}
-.nav .links a{font-weight:500}
-.nav .links a.cur{color:var(--gold-hi)}
-.nav .cta{border-color:var(--edge-hi);background:linear-gradient(180deg,rgba(200,155,60,.18),rgba(200,155,60,.05));box-shadow:none}
+/* Cristal oscuro (en una capa propia) y filo de oro con una gema Hextech en el centro */
+.nav,.nav.solid{background:none;border-bottom:0;box-shadow:none;--cut:8px}
+.nav::before{content:"";position:absolute;inset:0;z-index:-2;-webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35);
+  background:linear-gradient(180deg,rgba(16,42,66,.74),rgba(5,17,31,.7) 55%,rgba(3,12,23,.8));box-shadow:inset 0 1px 0 rgba(143,245,255,.13),0 14px 30px -16px rgba(0,0,0,.85);transition:opacity .3s ease;opacity:.72}
+.nav.solid::before{opacity:1}
+.nav::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:-9px;height:18px;pointer-events:none;background:
+  ${GEM} center/150px 18px no-repeat,
+  linear-gradient(90deg,transparent,rgba(200,155,60,.5) 14%,#c89b3c 42%,transparent calc(50% - 74px)) left center/100% 1px no-repeat,
+  linear-gradient(270deg,transparent,rgba(200,155,60,.5) 14%,#c89b3c 42%,transparent calc(50% - 74px)) right center/100% 1px no-repeat}
+/* Energía: la línea cian avanza con el scroll y lleva una chispa en la punta */
+.nav .progress{left:0;bottom:-1px;height:2px;opacity:1;transform:translateX(calc((var(--sp,0) - 1)*100%));background:linear-gradient(90deg,transparent,rgba(10,200,185,.5) 55%,#6ff7ea);transition:none;clip-path:inset(-8px -8px -8px 0)}
+.nav .progress::after{content:"";position:absolute;right:-4px;top:-3px;width:8px;height:8px;background:#d8fffb;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+/* Emblema: rombo que gira al bajar */
+.nav .brand{display:inline-flex;align-items:center;gap:13px;background:linear-gradient(180deg,#f7e7bd,#c89b3c 62%,#9a7128);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav .brand::before{content:"";flex:none;width:17px;height:17px;transform:rotate(calc(45deg + var(--sp,0)*720deg));background:linear-gradient(135deg,#0ac8b9,#04585a);outline:1px solid #c89b3c;outline-offset:3px;border-radius:1px}
+/* Secciones: pestaña biselada al pasar el ratón e indicador que se desliza hasta la activa */
+.nav .links a{font-weight:500;isolation:isolate}
+.nav .links a::before{content:"";position:absolute;z-index:-1;inset:3px 0;opacity:0;transform:scaleX(.8);background:linear-gradient(180deg,rgba(200,155,60,.05),rgba(200,155,60,.24));clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+.nav .links a::after{left:50%;right:auto;bottom:0;width:6px;height:6px;margin-left:-3px;background:var(--gold);transform:translateY(5px) rotate(45deg) scale(0);transition:none}
+.nav .links a.cur::after{transform:translateY(0) rotate(45deg) scale(1);opacity:calc(1 - var(--ink,0))}
+.nav .links a.cur{color:#fff4d6}
+.nav .links::before{content:"";position:absolute;z-index:0;left:0;bottom:0;width:100px;height:100%;transform-origin:0 50%;transform:translateX(var(--ix,0)) scaleX(var(--iw,.6));opacity:var(--ink,0);pointer-events:none;
+  background:linear-gradient(90deg,transparent,#0ac8b9 22%,#c9fffa 50%,#0ac8b9 78%,transparent) bottom/100% 2px no-repeat,radial-gradient(50% 78% at 50% 100%,rgba(10,200,185,.34),transparent)}
+.nav .morebtn.cur{color:#fff4d6}
+/* Piezas metálicas de esquinas cortadas: el fondo es el filo y ::before, el interior */
+.nav .seg,.tools .ico-btn,.tools a.dcbtn,.nav .cta{--edge-m:linear-gradient(160deg,#e9cf8f,#8a6a2c 45%,#c89b3c);--fill:linear-gradient(180deg,#112a43,#071526);
+  position:relative;isolation:isolate;border:0;border-radius:0;box-shadow:none;background:var(--edge-m);
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.nav .seg::after,.tools .ico-btn::before,.nav .cta::before{content:"";position:absolute;inset:1px;z-index:-2;background:var(--fill);clip-path:inherit;transition:opacity var(--t-fast) ease}
+.tools .ico-btn,.tools a.dcbtn{--cut:6px;color:#e9d9b0}
+.tools .ico-btn.on{--fill:var(--plate);color:#1a1405}
+.nav .cta{color:#fbeecb;letter-spacing:.02em;--fill:linear-gradient(180deg,#0c5a5f,#06313c 60%,#052530);--edge-m:linear-gradient(160deg,#a8fff5,#0ac8b9 40%,#0b6f70)}
+.nav .cta::after,.tools .ico-btn::after{content:"";position:absolute;z-index:-1;top:-20%;bottom:-20%;left:0;width:46%;transform:translateX(-160%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.34),transparent)}
+.nav .cta:hover:not(:disabled){background:var(--edge-m);box-shadow:none}
+.nav :is(.seg button,.ico-btn,.cta):focus-visible{outline:2px solid #6ff7ea;outline-offset:-4px}
+.nav :is(.seg button,.ico-btn).on:focus-visible{outline-color:#04222b}
 /* Selector de modo: la placa dorada se desliza (tres columnas con proporción fija = solo hay que mover y escalar) */
-.nav .seg{position:relative;display:grid;grid-template-columns:1.15fr .75fr 1.2fr;border-color:var(--edge-hi);background:rgba(1,10,19,.6);isolation:isolate}
+.nav .seg{display:grid;grid-template-columns:1.15fr .75fr 1.2fr;padding:1px;overflow:visible;--cut:10px}
 .nav .seg:not(:has(button:nth-child(3))){grid-template-columns:1.15fr .75fr}
-.nav .seg::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:0 50%;background:var(--plate);transform:translateX(0) scaleX(.371)}
+.nav .seg::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:0 50%;transform:translateX(0) scaleX(.371);background:linear-gradient(180deg,rgba(255,255,255,.5),transparent 9%),linear-gradient(0deg,#6ff7ea 3px,transparent 3px),var(--plate)}
 .nav .seg:has(button:nth-child(2).on)::before{transform:translateX(37.1%) scaleX(.242)}
 .nav .seg:has(button:nth-child(3).on)::before{transform:translateX(61.3%) scaleX(.387)}
 .nav .seg:not(:has(button:nth-child(3)))::before{transform:translateX(0) scaleX(.605)}
 .nav .seg:not(:has(button:nth-child(3))):has(button:nth-child(2).on)::before{transform:translateX(60.5%) scaleX(.395)}
-.nav .seg button,.nav .seg button+button{border:0;text-align:center;color:var(--muted);font-weight:600}
+.nav .seg button,.nav .seg button+button{position:relative;overflow:hidden;border:0;text-align:center;color:#aebccb;font-weight:600;background:transparent}
 .nav .seg button{transition:color .12s ease}
 .nav .seg button:hover{background:transparent;color:var(--gold-hi)}
-.nav .seg button.on{background:transparent;box-shadow:none;color:#1a1405}
-.nav .seg button:focus-visible{outline-offset:-3px}
-[data-theme="light"] .nav.solid{background:rgba(251,248,241,.985)}
-[data-theme="light"] .nav .seg{background:rgba(255,255,255,.7)}
-[data-theme="light"] .tools a.dcbtn:hover{color:#3a45b8;border-color:#5865f2}
+.nav .seg button.on,[data-theme="light"] .nav .seg button.on{background:transparent;box-shadow:none;color:#1a1405;font-weight:700}
+.nav .seg button::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:40%;pointer-events:none;transform:translateX(-160%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)}
+[data-theme="light"] .nav::before{background:linear-gradient(180deg,rgba(255,253,247,.9),rgba(247,239,220,.9));box-shadow:inset 0 1px 0 #fff,0 12px 26px -18px rgba(80,60,20,.6)}
+[data-theme="light"] .nav.solid{background:none}
+[data-theme="light"] .nav .brand{background-image:linear-gradient(180deg,#a87a24,#6b4a10)}
+[data-theme="light"] .nav .links a.cur{color:#231a08}
+[data-theme="light"] .nav .links::before{background:linear-gradient(90deg,transparent,#05756d 22%,#0a9c90 50%,#05756d 78%,transparent) bottom/100% 2px no-repeat,radial-gradient(50% 78% at 50% 100%,rgba(10,168,156,.22),transparent)}
+[data-theme="light"] .nav .progress{background:linear-gradient(90deg,transparent,rgba(5,117,109,.5) 55%,#05756d)}
+[data-theme="light"] .nav .progress::after{background:#05645e}
+[data-theme="light"] :is(.nav .seg,.tools .ico-btn,.tools a.dcbtn){--fill:linear-gradient(180deg,#fffdf6,#f1e7cf);--edge-m:linear-gradient(160deg,#c9a55a,#8a6a2c)}
+[data-theme="light"] .tools .ico-btn{color:#4a3a14}
+[data-theme="light"] .tools .ico-btn.on{--fill:var(--plate)}
+[data-theme="light"] .nav .seg button{color:#5a5138}
+[data-theme="light"] .nav button.cta{color:#fff;background:var(--edge-m);--fill:linear-gradient(180deg,#0a7a72,#055a55)}
 /* Menús: nacen de su botón */
 .moremenu{border-color:var(--edge-hi);border-radius:var(--r);background:var(--panel);box-shadow:0 18px 40px -8px rgba(0,0,0,.65);transform-origin:calc(100% - 34px) 0}
 .moremenu a,.moremenu button{border-radius:var(--r-sm);transition:background-color .12s ease,color .12s ease}
@@ -245,6 +291,15 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 .kpis b{color:var(--gold-hi)}
 .founder{border-color:var(--edge)}
 
+/* ---------- Final de la página ---------- */
+/* Un solo filo que se apaga hacia los lados, con la gema de la barra; la segunda línea desaparece */
+.foot{margin-top:84px;padding-bottom:34px}
+.foot-line{max-width:640px;gap:0;height:18px;background:${GEM} center/150px 18px no-repeat}
+.foot-line i,[data-theme="light"] .foot-line i{opacity:.7;background:linear-gradient(90deg,transparent,rgba(10,200,185,.45) 40%,var(--gold))}
+.foot-line i:last-child,[data-theme="light"] .foot-line i:last-child{background:linear-gradient(270deg,transparent,rgba(10,200,185,.45) 40%,var(--gold))}
+.foot-line b{width:150px;visibility:hidden}
+.foot-line.thin{display:none}
+
 /* ---------- Ventanas ---------- */
 .mbox,.app-win,.kvmodal .mbox,.mnt-box{border-color:var(--edge-hi);border-radius:var(--r-lg);box-shadow:0 34px 80px -20px rgba(0,0,0,.85)}
 .mbox::before,.app-win::before,.mnt-box::before{content:"";position:absolute;z-index:1;left:12%;right:12%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);pointer-events:none}
@@ -281,6 +336,11 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 /* ---------- Movimiento ---------- */
 @media (prefers-reduced-motion:no-preference){
   .nav .seg::before{transition:transform .34s var(--ease-out)}
+  .nav .links::before{transition:transform .42s var(--ease-out),opacity .2s ease}
+  .nav .links a::before{transition:opacity .16s ease,transform .24s var(--ease-out)}
+  .nav .links a::after{transition:transform .24s var(--ease-out)}
+  .nav .seg button.on::after{animation:hxGlint .7s var(--ease-out) .1s}
+  @keyframes hxGlint{to{transform:translateX(330%) skewX(-20deg)}}
   .moremenu{animation:hxMenu .16s var(--ease-out)}
   @keyframes hxMenu{from{opacity:0;transform:scale(.96) translateY(-4px)}}
 
@@ -344,6 +404,52 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   }
 }
 
+/* ---------- Vida: campeones, podio y rachas ---------- */
+.trail{position:fixed;inset:0;z-index:45;pointer-events:none;overflow:hidden}
+.trail i{position:absolute;left:-4px;top:-5px;width:8px;height:11px;opacity:0;background:#8ff5ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.trail i:nth-child(3n){background:#f0dca4;width:6px;height:8px}
+[data-theme="light"] .trail i{background:#0a8f86}[data-theme="light"] .trail i:nth-child(3n){background:#b98a2c}
+/* Círculo rúnico tras el n.º 1 */
+.podium{position:relative;isolation:isolate}
+.podium:not(.few)::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:680px;height:680px;margin:-370px 0 0 -340px;background:var(--gold);opacity:.16;-webkit-mask:${RUNE} center/contain no-repeat;mask:${RUNE} center/contain no-repeat}
+/* Luz que sigue al ratón y tajo de luz en el podio, las maestrías y las cabeceras de campeón */
+.pod .sub::before,.mtile::before{content:"";position:absolute;left:-150px;top:-150px;width:300px;height:300px;opacity:0;pointer-events:none;transform:translate(var(--gx,150px),var(--gy,150px));background:radial-gradient(circle,rgba(143,245,255,.24),transparent 66%)}
+.mtile::before{z-index:1}
+.pod .sub::after,.banner::before{content:"";position:absolute;z-index:1;top:-10%;bottom:-10%;left:0;width:34%;pointer-events:none;transform:translateX(-150%) skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(10,200,185,.16) 55%,rgba(255,255,255,.26) 92%,transparent)}
+.banner{overflow:hidden}
+.av,.champ img,.lg-p img,.mm img{transition:box-shadow var(--t-fast) ease,transform .3s var(--ease-out)}
+.streak.w{position:relative}
+.streak.w::after{content:"";position:absolute;inset:-1px;border:1px solid var(--win);border-radius:inherit;opacity:0;pointer-events:none}
+@media (hover:hover) and (pointer:fine){
+  .nav .links a:hover::before{opacity:1;transform:none}
+  .nav .links a:not(.cur):hover::after{transform:translateY(0) rotate(45deg) scale(1)}
+  .tools .ico-btn:not(.on):hover{color:#fff;--edge-m:linear-gradient(160deg,#c9fffa,#0ac8b9)}
+  [data-theme="light"] .tools .ico-btn:not(.on):hover{color:#05645e;--edge-m:#05756d}
+  .rank tr:hover .av,.duo:hover .av,.duo-top:hover .av,.cm-fav:hover .av,.aw:hover .av,.rolecard:hover .av{box-shadow:0 0 0 1px var(--navy),0 0 16px 1px var(--ring,var(--gold))}
+  .lg-g:hover .lg-p img{box-shadow:0 0 0 1px var(--rc),0 0 16px -1px var(--rc)}
+  .lg-p:hover img,.champ:hover img,.mm:hover img{transform:scale(1.1)}
+  .champ:hover img{box-shadow:0 0 14px -1px var(--cyan)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .podium::before{animation:hxOrbit 90s linear infinite}
+  @keyframes hxOrbit{to{transform:rotate(1turn)}}
+  .streak.w::after{animation:hxStreak 2.8s var(--ease-out) infinite}
+  @keyframes hxStreak{0%{opacity:.9;transform:none}55%,100%{opacity:0;transform:scale(1.28,1.7)}}
+  .away .podium::before,.bg-paused .podium::before,.bg-paused .streak::after{animation-play-state:paused}
+  @media (hover:hover) and (pointer:fine){
+    .pod:hover{transform:perspective(1000px) translateY(-4px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,border-color var(--t-fast) ease}
+    .mtile:hover{transform:perspective(600px) translateY(-3px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .16s ease-out,border-color var(--t-fast) ease}
+    .card:hover,.card.rv.in:hover,.aw:hover,.aw.rv.in:hover,.cm-fav:hover,.duo-top:hover,.founder:hover{transform:perspective(1100px) translateY(-2px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,border-color var(--t-fast) ease}
+    .pod:hover .art:not(.artup){transform:scale(1.08) translate(var(--px,0),var(--py,0));transition-duration:.25s}
+    .mtile:hover img{transform:scale(1.12) translate(var(--px,0),var(--py,0));transition-duration:.25s}
+    .card:hover .banner img:not(.artup){transform:scale(1.08) translate(var(--px,0),var(--py,0));transition-duration:.3s}
+    .pod .sub::before,.mtile::before{transition:opacity .25s ease}
+    .pod:hover .sub::before,.mtile:hover::before{opacity:1}
+    .pod:hover .sub::after,.card:hover .banner::before{transform:translateX(430%) skewX(-22deg);transition:transform .75s var(--ease-out)}
+    .nav .cta:hover::after,.tools .ico-btn:hover::after{transform:translateX(330%) skewX(-20deg);transition:transform .6s var(--ease-out)}
+  }
+}
+
 /* ---------- Móvil ---------- */
 @media (hover:none),(max-width:860px){.aurora .grid,.rf-glow{animation:none}.aurora .rune{display:none}}
 @media (max-width:860px){
@@ -352,6 +458,8 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   .rift svg{top:-70px;left:calc(80% - 925px);width:1309px}
   .rf-glow{left:80%;top:40%;width:300px;height:300px;margin:-150px 0 0 -150px}
   main#top>.top{padding:18px 0 18px}
+  .nav .brand{gap:9px}.nav .brand::before{width:12px;height:12px;outline-offset:2px}
+  .podium::before{display:none}
   .podium-cap{margin-top:28px}
   .pod .place{font-size:3rem}.pod.first .place{font-size:3.6rem}
   .rank tr{border-color:var(--edge);border-radius:var(--r);background:linear-gradient(180deg,rgba(14,32,56,.92),rgba(8,20,38,.92))}
@@ -362,8 +470,12 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 }
 @media (max-width:560px){
   .nav .seg button{font-size:.76rem;padding:10px 0;letter-spacing:-.01em}
+  .nav{--cut:6px}.nav .seg{--cut:7px}
+  .nav .brand{font-size:1.2rem;gap:8px}
   .mark{font-size:3.1rem}
   .lg-g{padding:10px 13px}
   .lg-p img{width:36px;height:36px}
 }
-`;
+@media (max-width:480px){.nav .brand{display:none}}
+@media (max-width:380px){.nav .seg button{font-size:.69rem}}
+${SCENES_CSS}`;
