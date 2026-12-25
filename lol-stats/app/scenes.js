@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 const START = 0.8; // empieza cuando el final de lo anterior ya ha subido hasta el 80 % de la pantalla (los datos se han podido leer)
 const END = 0.3; //   termina cuando el título siguiente llega al 30 %
 const FAST = 7; //     px/ms: en saltos largos (menú, tecla Fin) la escena no se enseña
+const REHEARSE = [0.34, 0.31, 0.1, 0.16, 0.5, 0.7, 0.78, 0.84]; // momentos que se ensayan antes de enseñar la escena, primero los más costosos
 const DEG = 180 / Math.PI;
 
 const clamp = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
@@ -40,7 +41,22 @@ function useScrub(paint, layout) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return undefined;
     const m = mark.current, s = stage.current;
     const g = { W: 0, H: 0, mx: 0, my: 0, t: 0, dt: 16 };
-    let raf = 0, cur = null, last = 0, lastTop = null, close = false, on = false;
+    let raf = 0, cur = null, last = 0, lastTop = null, close = false, on = false, ready = false, timer = 0, moved = 0;
+    // Ensayo: la primera vez que se dibuja cada capa la tarjeta gráfica tiene que preparar sus efectos y se para un instante.
+    // Se hace antes de llegar, casi transparente y solo con la página quieta; si vuelve a moverse, se deja para la siguiente pausa.
+    const curtain = () => { clearTimeout(timer); timer = 0; if (!on) { s.style.visibility = 'hidden'; } s.style.opacity = ''; };
+    const rehearse = (i = 0) => {
+      clearTimeout(timer); timer = 0;
+      if (ready || on || !close) return;
+      const still = performance.now() - moved > 140 && !document.hidden;
+      const art = [...s.querySelectorAll('img')];
+      if (!still || !g.W || !art.length || !art.every((n) => n.complete)) { curtain(); timer = setTimeout(rehearse, 160, i); return; }
+      if (i === REHEARSE.length) { ready = true; curtain(); return; }
+      s.style.opacity = '.004'; s.style.visibility = 'visible';
+      g.t = performance.now(); g.dt = 16;
+      fn.current.paint(REHEARSE[i], g);
+      timer = setTimeout(rehearse, 34, i + 1);
+    };
     const tick = (t) => {
       raf = 0;
       const vh = g.H || window.innerHeight;
@@ -51,7 +67,7 @@ function useScrub(paint, layout) {
       cur = cur == null || fast ? target : cur + (target - cur) * (1 - Math.exp(-dt / 70)); // seguimiento suave
       if (Math.abs(target - cur) < 0.0008) cur = target;
       const show = cur > 0 && cur < 1 && !fast;
-      if (show !== on) { on = show; s.style.visibility = show ? 'visible' : 'hidden'; s.classList.toggle('on', show); }
+      if (show !== on) { on = show; if (timer) { clearTimeout(timer); timer = 0; } s.style.opacity = ''; s.style.visibility = show ? 'visible' : 'hidden'; s.classList.toggle('on', show); }
       if (show) {
         // mirada: sigue al ratón con inercia; sin ratón, deriva despacio
         const k = 1 - Math.exp(-dt / 160), idle = !mouse.seen;
@@ -65,6 +81,7 @@ function useScrub(paint, layout) {
       if (show || cur !== target || fast) { last = t; lastTop = r.top; raf = requestAnimationFrame(tick); } else { last = 0; lastTop = null; } // viva mientras se ve; parada en cuanto sale
     };
     const ask = () => { if (!raf && close) raf = requestAnimationFrame(tick); };
+    const onScroll = () => { moved = performance.now(); ask(); if (!on && close && !ready && !timer) timer = setTimeout(rehearse, 160); };
     const size = () => {
       g.W = s.clientWidth || window.innerWidth; g.H = s.clientHeight || window.innerHeight; g.tall = g.W < g.H;
       fn.current.layout(g);
@@ -74,14 +91,14 @@ function useScrub(paint, layout) {
     const eye = new IntersectionObserver(([e]) => {
       if (e.isIntersecting === close) return;
       close = e.isIntersecting;
-      if (close) { watch(); setNear(true); ask(); } else { unwatch(); on = false; s.style.visibility = 'hidden'; s.classList.remove('on'); cur = null; }
-    }, { rootMargin: '150% 0px' });
+      if (close) { watch(); setNear(true); ask(); timer = setTimeout(rehearse, 200); } else { unwatch(); on = false; curtain(); s.classList.remove('on'); cur = null; }
+    }, { rootMargin: '220% 0px' });
     eye.observe(m);
     size();
     again.current = size;
-    window.addEventListener('scroll', ask, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', size);
-    return () => { eye.disconnect(); if (close) unwatch(); window.removeEventListener('scroll', ask); window.removeEventListener('resize', size); if (raf) cancelAnimationFrame(raf); };
+    return () => { eye.disconnect(); if (close) unwatch(); clearTimeout(timer); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', size); if (raf) cancelAnimationFrame(raf); };
   }, []);
   useEffect(() => { again.current?.(); }, [near]); // las imágenes acaban de montarse: se colocan
   return { mark, stage, near, src: (n, both = true) => `/escenas/${n}${lite && both ? '-m' : ''}.webp` };
