@@ -4,12 +4,12 @@ import { hide } from './ui';
 import { AppWindow } from './appshell';
 import { LINES, STEPS, loadData, buildRoll, stepOf } from './roulette-data';
 import { sfx, EASE } from './sound';
+import { isCalm as reduceMotion } from './prefs';
 
 /* Ruleta de partida · ventana superpuesta (se abre desde «Más → Ruleta»).
    Aquí solo se dibuja y se anima; lo que sale lo decide roulette-data.js. */
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 function Cell({ t, size }) {
   return (

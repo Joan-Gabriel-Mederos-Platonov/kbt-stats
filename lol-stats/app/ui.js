@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { TIER_ES } from '@/lib/queues';
+import { isCalm } from './prefs';
 
 export const TIER_COLOR = {
   IRON: '#7b7468', BRONZE: '#b0703f', SILVER: '#9fabb8', GOLD: '#c8aa6e', PLATINUM: '#3fb0a8',
@@ -70,6 +71,10 @@ export function ago(ms) {
   const h = Math.floor(m / 60);
   return h < 24 ? `hace ${h} h` : `hace ${Math.floor(h / 24)} d`;
 }
+// Racha en curso: brillo cálido desde 3 victorias seguidas y tono ceniza desde 3 derrotas
+export const streakCls = (p) => (p?.streak?.n >= 3 ? (p.streak.win ? 'hot' : 'cold') : '');
+// Los datos cuentan como sincronizados si el servidor los comprobó hace poco (se actualizan solos cada ~30 min)
+export const isFresh = (at, now) => !!at && now - at < 45 * 60000;
 export const kdaOf = (k, d, a) => ((k + a) / Math.max(d, 1)).toFixed(2);
 export const short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
 
@@ -79,7 +84,7 @@ export function CountUp({ to }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(to); return; }
+    if (isCalm()) { setV(to); return; }
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();

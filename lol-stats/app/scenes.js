@@ -1,8 +1,10 @@
 // Transiciones de campeones ligadas al scroll. Solo decoración: no leen datos ni cambian nada de la página.
 // Cada escena es un hueco en el documento (el marcador) y una capa fija que se dibuja según lo que se ha bajado.
-// El scroll es siempre el del navegador: la capa no captura clics ni rueda, y con «reducir movimiento» no existe.
+// El scroll es siempre el del navegador: la capa no captura clics ni rueda.
+// En modo tranquilo (o con «reducir movimiento») cada escena es una ilustración quieta dentro de la página: se dibuja una vez y no tapa nada.
 // Las ilustraciones (public/escenas) salen de los splashes oficiales de Riot, separadas en fondo, personaje, brillos y primer plano.
 import { useEffect, useRef, useState } from 'react';
+import { useCalm } from './prefs';
 
 const START = 0.8; // empieza cuando el final de lo anterior ya ha subido hasta el 80 % de la pantalla (los datos se han podido leer)
 const END = 0.3; //   termina cuando el título siguiente llega al 30 %
@@ -32,15 +34,32 @@ const onLeave = () => { mouse.seen = false; };
 const watch = () => { if (!watchers++) { window.addEventListener('pointermove', onMove, { passive: true }); document.documentElement.addEventListener('pointerleave', onLeave); } };
 const unwatch = () => { if (!--watchers) { window.removeEventListener('pointermove', onMove); document.documentElement.removeEventListener('pointerleave', onLeave); } };
 
-function useScrub(paint, layout) {
+function useScrub(paint, layout, still) {
   const mark = useRef(null), stage = useRef(null), fn = useRef(null), again = useRef(null);
   const [near, setNear] = useState(false); // las ilustraciones solo se descargan al acercarse
   const [lite, setLite] = useState(false); // variante ligera para pantallas pequeñas de poca densidad o equipos con poca memoria
+  const calm = useCalm();
   fn.current = { paint, layout };
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return undefined;
     const m = mark.current, s = stage.current;
-    const g = { W: 0, H: 0, mx: 0, my: 0, t: 0, dt: 16 };
+    if (navigator.connection?.saveData) { m.style.display = 'none'; return undefined; } // ahorro de datos: ni ilustraciones ni hueco
+    if (calm) {
+      const g = { mx: 0, my: 0, t: 5200, dt: 16, fresh: true };
+      const draw = () => {
+        g.W = s.clientWidth; g.H = s.clientHeight; g.tall = g.W < g.H;
+        if (!g.W || !g.H) return;
+        mouse.on = 0; mouse.seen = false;
+        fn.current.layout(g);
+        setLite(g.k * (window.devicePixelRatio || 1) < 1.05 || navigator.deviceMemory < 4);
+        fn.current.paint(still, g);
+      };
+      const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) { eye.disconnect(); setNear(true); } }, { rootMargin: '150% 0px' });
+      eye.observe(m);
+      const ro = new ResizeObserver(draw); ro.observe(s);
+      again.current = draw;
+      return () => { eye.disconnect(); ro.disconnect(); };
+    }
+    const g = { fresh: true, W: 0, H: 0, mx: 0, my: 0, t: 0, dt: 16 };
     let raf = 0, cur = null, last = 0, lastTop = null, close = false, on = false, ready = false, timer = 0, moved = 0;
     // Ensayo: la primera vez que se dibuja cada capa la tarjeta gráfica tiene que preparar sus efectos y se para un instante.
     // Se hace antes de llegar, casi transparente y solo con la página quieta; si vuelve a moverse, se deja para la siguiente pausa.
@@ -77,6 +96,7 @@ function useScrub(paint, layout) {
         const cool = Math.exp(-dt / 110); mouse.vx *= cool; mouse.vy *= cool;
         g.t = t; g.dt = dt;
         fn.current.paint(cur, g);
+        g.fresh = false;
       }
       if (show || cur !== target || fast) { last = t; lastTop = r.top; raf = requestAnimationFrame(tick); } else { last = 0; lastTop = null; } // viva mientras se ve; parada en cuanto sale
     };
@@ -98,8 +118,8 @@ function useScrub(paint, layout) {
     again.current = size;
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', size);
-    return () => { eye.disconnect(); if (close) unwatch(); clearTimeout(timer); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', size); if (raf) cancelAnimationFrame(raf); };
-  }, []);
+    return () => { eye.disconnect(); if (close) unwatch(); clearTimeout(timer); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', size); if (raf) cancelAnimationFrame(raf); s.style.opacity = ''; s.style.visibility = ''; s.classList.remove('on'); };
+  }, [calm, still]);
   useEffect(() => { again.current?.(); }, [near]); // las imágenes acaban de montarse: se colocan
   return { mark, stage, near, src: (n, both = true) => `/escenas/${n}${lite && both ? '-m' : ''}.webp` };
 }
@@ -116,7 +136,8 @@ function drift(list, el, key, g, p, flow) {
     const q = list[i], n = el[key + i];
     if (!n) continue;
     if (i >= list.length * few) { if (!q.off) { q.off = true; n.style.opacity = 0; } continue; }
-    if (q.x == null) { q.x = q.u * g.W; q.y = q.v * g.H; }
+    if (q.off) { q.off = false; n.style.opacity = ''; }
+    if (q.x == null || g.fresh) { q.x = q.u * g.W; q.y = q.v * g.H; }
     const w = flow(q, g), depth = 0.5 + q.z;
     // empuje del ratón: hacia fuera, arrastre de su velocidad y un poco de remolino
     if (mouse.on > 0.05) {
@@ -180,6 +201,7 @@ export function Devour() {
       set(e.throat, `scale(${f3(1 + 0.2 * jaw)},${f3(0.7 + 0.9 * jaw)})`, jaw * 0.96);
       set(e.arm, `translate3d(${f1(-mx * 7 * k)}px,${f1((-my * 4 + breath * 2.2) * k + jaw * 26 * k)}px,0) scale(${f3(1 + 0.035 * rise + 0.05 * jaw)})`);
       // Ojos: buscan al ratón y se encienden cuando se acerca
+      if (g.fresh) e.q1 = e.q2 = 0;
       const look = seg(p, 0.24, 0.4) * (1 - seg(p, 0.7, 0.76));
       [['1', TK.eye1], ['2', TK.eye2]].forEach(([n, c], i) => {
         const ex = g.ax + x + (c[0] - TK.face[0]) * k, ey = g.ay + y + (c[1] - TK.face[1]) * k, q = close(ex, ey, 170 * Math.max(0.7, k)), pulse = 0.5 + 0.5 * Math.sin(t / 620 + i * 0.5);
@@ -209,7 +231,7 @@ export function Devour() {
     const shut = p >= 0.765;
     set(e.top, `translate3d(${f1(-mx * 12)}px,${mix(17, -112, open).toFixed(2)}%,0) scale(${f3(1.04 + 0.22 * open)})`, shut ? 1 : 0);
     set(e.low, `translate3d(${f1(mx * 12)}px,${mix(-17, 112, open).toFixed(2)}%,0) scale(${f3(-1.04 - 0.22 * open)})`, shut ? 1 : 0);
-  }, layout);
+  }, layout, 0.5);
   const img = (k, n, both) => near && <img ref={keep(k)} src={src(n, both)} alt="" decoding="async" draggable="false" />;
   return (
     <div className="scene sc-devour" ref={mark} aria-hidden="true">
@@ -297,6 +319,7 @@ export function Slash() {
     set(e.yoHalo, `translate3d(${f1(mx * 16)}px,${f1(my * 10 + 6)}px,0)`, 0.62 + 0.14 * breath); set(e.yaHalo, `translate3d(${f1(mx * 16)}px,${f1(my * 10)}px,0)`, 0.42 + 0.1 * breath);
     // Ojos, máscara y espada de Yone; destello en los ojos y el metal de Yasuo
     const near1 = close(g.cx + g.yo[0] + (YO.eye[0] - YO.face[0]) * k, g.cy + g.yo[1] + (YO.eye[1] - YO.face[1]) * k, 180 * Math.max(0.7, k)), near2 = close(g.cx + g.ya[0], g.cy + g.ya[1], 190 * Math.max(0.7, k));
+    if (g.fresh) e.n1 = e.n2 = 0;
     e.n1 = mix(e.n1 || 0, near1, 0.12); e.n2 = mix(e.n2 || 0, near2, 0.12);
     const pulse = 0.5 + 0.5 * Math.sin(t / 540), hit = Math.max(0, 1 - Math.abs(p - 0.31) * 16);
     set(e.yoGlow, `translate3d(${f1(mx * 2.5 * k)}px,${f1(my * 2 * k)}px,0)`, Math.min(1, 0.26 + 0.26 * pulse + 0.4 * e.n1 + hit * 0.4));
@@ -318,7 +341,7 @@ export function Slash() {
     const c = Math.cos(g.a / DEG), n = Math.sin(g.a / DEG), gust = 1 + 0.5 * Math.sin(t / 1300) + hit * 5 + away * 2.4;
     drift(PETALS, e, 'p', g, p, (q) => [(0.75 + q.s * 0.8) * gust * c, (-(0.5 + q.s * 0.5) * n + 0.34 + 0.4 * Math.sin(t / 600 + q.s * 14)) * gust * 0.8]);
     drift(SPARKS, e, 's', g, p, (q) => [-(1.1 + q.s * 1.7) * gust * c, (0.55 * n - 0.5 - q.s * 0.7) * gust]);
-  }, layout);
+  }, layout, 0.4);
   const img = (k, n, both) => near && <img ref={keep(k)} src={src(n, both)} alt="" decoding="async" draggable="false" />;
   return (
     <div className="scene sc-slash" ref={mark} aria-hidden="true">
