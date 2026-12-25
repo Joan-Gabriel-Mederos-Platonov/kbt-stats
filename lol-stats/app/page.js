@@ -326,7 +326,7 @@ export default function Home() {
   }, [data]);
 
   useEffect(() => {
-    // Solo barra de progreso del scroll (1 escritura por frame)
+    // Progreso del scroll: se escribe solo en las piezas que lo dibujan. En <html> obligaría a recalcular los estilos de toda la página en cada fotograma
     const root = document.documentElement;
     let raf = 0;
     const onScroll = () => {
@@ -334,7 +334,8 @@ export default function Home() {
       raf = requestAnimationFrame(() => {
         raf = 0;
         const h = root.scrollHeight - window.innerHeight;
-        root.style.setProperty('--sp', h > 0 ? String(window.scrollY / h) : '0');
+        const sp = h > 0 ? String(window.scrollY / h) : '0';
+        document.querySelectorAll('.nav .progress, .nav .brand, .rail .fill, .rail .gem').forEach((el) => el.style.setProperty('--sp', sp));
         // Lejos de la cabecera se pausan las animaciones decorativas (el brillo del título, los puntos que laten): no se ven y no hay que gastar en ellas
         const away = window.scrollY > 700;
         if (away !== root.classList.contains('away')) root.classList.toggle('away', away);
@@ -343,7 +344,7 @@ export default function Home() {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
-  }, []);
+  }, [!data]); // la barra se monta cuando llegan los datos
 
   // Quién está en partida (se comparte y se cachea en el servidor 2,5 min). Con la pestaña oculta no se pregunta.
   useEffect(() => {

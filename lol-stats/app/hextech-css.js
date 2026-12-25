@@ -105,7 +105,7 @@ input,select{caret-color:var(--cyan)}
   linear-gradient(270deg,transparent,rgba(200,155,60,.5) 14%,#c89b3c 42%,transparent calc(50% - 74px)) right center/100% 1px no-repeat}
 /* Energía: la línea cian avanza con el scroll y lleva una chispa en la punta */
 .nav .progress{left:0;bottom:-1px;height:2px;opacity:1;transform:translateX(calc((var(--sp,0) - 1)*100%));background:linear-gradient(90deg,transparent,rgba(10,200,185,.5) 55%,#6ff7ea);transition:none;clip-path:inset(-8px -8px -8px 0)}
-.nav .progress::after{content:"";position:absolute;right:-4px;top:-3px;width:8px;height:8px;background:#d8fffb;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.nav .progress::after{content:"";position:absolute;right:0;top:-3px;width:8px;height:8px;background:#d8fffb;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 /* Emblema: rombo que gira al bajar */
 .nav .brand{display:inline-flex;align-items:center;gap:13px;background:linear-gradient(180deg,#f7e7bd,#c89b3c 62%,#9a7128);-webkit-background-clip:text;background-clip:text;color:transparent}
 .nav .brand::before{content:"";flex:none;width:17px;height:17px;transform:rotate(calc(45deg + var(--sp,0)*720deg));background:linear-gradient(135deg,#0ac8b9,#04585a);outline:1px solid #c89b3c;outline-offset:3px;border-radius:1px}

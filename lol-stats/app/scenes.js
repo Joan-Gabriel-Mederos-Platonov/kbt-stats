@@ -267,7 +267,8 @@ export function Slash() {
     set(e.yo, `translate3d(${f1(yx)}px,${f1(yy)}px,0)`);
     set(e.ya, `translate3d(${f1(sx)}px,${f1(sy)}px,0)`); set(e.yaFront, `translate3d(${f1(sx)}px,${f1(sy)}px,0)`);
     const shut = ((1 - op) * 100).toFixed(2);
-    if (e.yo) { e.yo.style.clipPath = `inset(${shut}% 0 0 0)`; e.ya.style.clipPath = `inset(0 0 ${shut}% 0)`; e.yaFront.style.clipPath = `inset(${((1 - op) * 38).toFixed(2)}% 0 ${((1 - op) * 62).toFixed(2)}% 0)`; }
+    // Abierto del todo no hay nada que recortar: sin clip-path se ahorra una capa intermedia por mitad
+    if (e.yo) { const cut = (v) => (op < 1 ? v : 'none'); e.yo.style.clipPath = cut(`inset(${shut}% 0 0 0)`); e.ya.style.clipPath = cut(`inset(0 0 ${shut}% 0)`); e.yaFront.style.clipPath = cut(`inset(${((1 - op) * 38).toFixed(2)}% 0 ${((1 - op) * 62).toFixed(2)}% 0)`); }
     set(e.veil, null, 0.55 * seg(p, 0, 0.1) * (1 - seg(p, 0.58, 0.72)));
     // Fondos lejanos, niebla y personajes: cada plano con su velocidad
     const deep = p - 0.45;
