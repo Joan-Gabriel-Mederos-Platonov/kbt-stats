@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { queueName, eloValue, R5_QUEUE, QUEUE_ORDER } from '@/lib/queues';
-import { TIER_COLOR, APEX, nick, pct, entry, tierName, iconUrl, hide, Emblem, Avatar, setAvatars, setTiers, avatarOf, avatarSrc, avatarBig, ago, kdaOf, short, Wr, heatStyle } from './ui';
+import { TIER_COLOR, APEX, nick, pct, entry, tierName, iconUrl, hide, Emblem, Avatar, setAvatars, setTiers, avatarOf, avatarSrc, avatarBig, ago, kdaOf, short, Wr, heatStyle, streakCls, isFresh } from './ui';
 import { LfgBar, ProfileLine, GoalBar, PTag, MaintenanceScreen } from './community';
 import { COMMUNITY_CSS } from './community-css';
 import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBanner, LastGames, Awards, LpChart, RolesGrid, Partners } from './extras';
@@ -10,6 +10,9 @@ import { HEXTECH_CSS } from './hextech-css';
 import { Rift } from './rift';
 import { Devour, Slash } from './scenes';
 import { Fx } from './fx';
+import { applyCalm, useCalm } from './prefs';
+import { Prefs, UiSound } from './uisound';
+import { Backdrop } from './backdrop';
 import { Defer, Lazy, part } from './lazy';
 import { Empty } from './empty';
 import { useDialog } from './a11y';
@@ -403,6 +406,11 @@ export default function Home() {
   useEffect(() => { try { const t = localStorage.getItem('kbt-theme'); if (t === 'light' || t === 'dark') setTheme(t); } catch {} setThemeReady(true); }, []);
   useEffect(() => { if (!themeReady) return; document.documentElement.dataset.theme = theme; try { localStorage.setItem('kbt-theme', theme); } catch {} }, [theme, themeReady]);
 
+  // Modo tranquilo (sin animaciones ni efectos) y color de ambiente según el modo elegido
+  const calm = useCalm();
+  useEffect(() => { applyCalm(); }, [calm]);
+  useEffect(() => { document.documentElement.dataset.queue = mode; }, [mode]);
+
   // Modo TV: pantalla completa + rotación automática por secciones
   useEffect(() => {
     document.documentElement.classList.toggle('tv', tv);
@@ -430,7 +438,7 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (!data || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!data || calm) return;
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.08 });
     document.querySelectorAll('.sec,.card,.wrap,.mastery,.duo-top,.rec,.about,.story,.chartbox,.hours,.aw,.cmp,.livebar').forEach((el) => {
       if (el.classList.contains('in')) return;
@@ -441,7 +449,7 @@ export default function Home() {
       io.observe(el); // también los que ya tenían rv (el efecto se repite al recargar datos)
     });
     return () => io.disconnect();
-  }, [data]);
+  }, [data, calm]);
 
   const refreshAll = async (full) => { await loadTags(); if (full) await load(gid); };
   const lockedNow = (statsLocked || comm.locked) && !adminOk;
@@ -600,7 +608,9 @@ export default function Home() {
 
   return (
     <>
-      <div className="aurora" aria-hidden="true">
+      {/* Luz de ambiente: una capa por modo, que se funden al cambiar. El polvo y la niebla van aparte y solo llegan hasta el podio */}
+      <div className="aurora" aria-hidden="true">{[420, 440, R5_QUEUE].map((q) => <s key={q} className={`amb q${q} ${mode === q ? 'on' : ''}`} />)}</div>
+      <div className="aurora hero" aria-hidden="true">
         <i className="grid" />
         {Array.from({ length: 16 }, (_, i) => <b key={i} className={`pt p${i % 4}`} style={{ left: `${(i * 37 + 8) % 100}%`, animationDelay: `${-(i * 2.7) % 22}s`, animationDuration: `${18 + (i % 5) * 4}s` }} />)}
         {[0, 1, 2].map((i) => <u key={i} className={`rune r${i}`} />)}
@@ -659,12 +669,16 @@ export default function Home() {
         <button className={`cta ${busy ? 'busy' : ''}`} onClick={() => refresh()} disabled={busy} aria-label={busy ? 'Actualizando datos' : 'Actualizar datos'}><span className="lbl">{busy ? 'Actualizando…' : 'Actualizar'}</span><span className="ric" aria-hidden="true">⟳</span></button>
       </nav>
       <Fx />
+      <UiSound />
     <main id="top" tabIndex={-1} data-mode={mode}>
       <header className="top">
         <div>
           <h1 className="mark">KBT</h1>
           <p className="tagline">Estadísticas de League of Legends · Season desde el {new Date(data.seasonStart).toLocaleDateString('es-ES')} · EUW</p>
-          {data.lastRefresh && <p className="fresh"><span className="dot" />Datos actualizados {ago(now - data.lastRefresh)}</p>}
+          <div className="hd-row">
+            {data.lastRefresh && <p className="fresh"><span className={`dot ${isFresh(data.lastRefresh, now) ? 'beat' : 'old'}`} />Datos actualizados {ago(now - data.lastRefresh)}</p>}
+            <Prefs />
+          </div>
         </div>
         {SHOW_APP_PROMO && <><div className="spacer" /><AppPromo /></>}
       </header>
@@ -689,6 +703,7 @@ export default function Home() {
       {podium.length === 0 && <div className="notice">Nadie del grupo tiene rango en {modeName} todavía.</div>}
       {podium.length > 0 && (
         <section className={`podium ${podium.length < 3 ? 'few' : ''}`} aria-label={`Podio de la clasificación ${modeName}`}>
+          {(() => { const p = acct('podio', top[0]); return <Backdrop champ={(champsOf(p)[0] || p.champs[0])?.name} className="bd-pod" />; })()}
           {podium.map((main) => {
             const p = acct('podio', main);
             const place = ranking.indexOf(main) + 1;
@@ -696,7 +711,7 @@ export default function Home() {
             const ms = stat(p, mode) || { games: 0, wins: 0 };
             const c = (champsOf(p)[0] || p.champs[0])?.name;
             return (
-              <article key={main.id} className={`pod ${place === 1 ? 'first' : ''}`} style={{ '--d': `${place === 1 ? 0.25 : place === 2 ? 0 : 0.12}s` }}>
+              <article key={main.id} className={`pod ${place === 1 ? 'first' : ''} ${streakCls(p)}`} style={{ '--d': `${place === 1 ? 0.25 : place === 2 ? 0 : 0.12}s` }}>
                 {(() => { const a = avatarOf(main.id); const up = a.startsWith('u:'); const cc = a.startsWith('c:') ? a.slice(2) : c; return (up || cc) && <img className={`art ${up ? 'artup' : ''}`} src={up ? (avatarBig(main.id) || avatarSrc(a, ver)) : `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${cc}_0.jpg`} alt="" onError={hide} />; })()}
                 <span className="place">{place}</span>
                 {main.alt && <span className="altsw-pod">{altSwitch('podio', main)}</span>}
@@ -717,7 +732,7 @@ export default function Home() {
         </section>
       )}
 
-      <LastGames list={data.lastGames?.[mode]} modeName={modeName} ver={ver} now={now} sync={sync} canOpen={!!mem} onOpen={openProfile} />
+      <LastGames list={data.lastGames?.[mode]} modeName={modeName} ver={ver} now={now} sync={sync} lastRefresh={data.lastRefresh} canOpen={!!mem} onOpen={openProfile} />
 
       <h2 className="sec" id="semana">Resumen de la semana</h2>
       <WeekRecap players={players} mode={mode} pick={acct} altSw={altSwitch} />
@@ -733,7 +748,7 @@ export default function Home() {
             const s = solo(p), f = flex(p), r = r5(p);
             const lead = mode === R5_QUEUE ? r : s; // el color del avatar sigue al modo elegido
             return (
-              <tr key={main.id}>
+              <tr key={main.id} className={streakCls(p) || undefined}>
                 <td className="pos">{sort ? i + 1 : eloPos + 1}</td>
                 <td className="c-who"><span className="who"><Avatar champ={p.champs[0]?.name} pid={main.id} ver={ver} size={36} color={lead && TIER_COLOR[lead.tier]} /><span className="wbox"><span className="wline"><button className="plink" title={mem ? `Ver ficha de ${nick(main.name)}` : 'Entra como miembro para ver la ficha'} onClick={() => openProfile(main.id)}>{nick(p.name)}</button>{tagOf(main)}</span>{main.alt && <span className="wsub">{altSwitch('ranking', main, mode === R5_QUEUE ? p !== main : undefined)}{acc(p, main)}</span>}</span></span>{liveOf(main) && <div className="rank-live"><LiveBadge info={liveOf(main)} champById={champById} /></div>}</td>
                 {[s, f, ...(hasR5 ? [r] : [])].map((e, k) => (
@@ -916,6 +931,7 @@ export default function Home() {
       <footer className="foot">
         <div className="foot-line" aria-hidden="true"><i /><b>◆</b><i /></div>
         <p className="foot-txt">Hecho por <strong>Rusito</strong> para el equipo <strong>KBT</strong></p>
+        <Prefs />
         <div className="foot-line thin" aria-hidden="true"><i /><b>◆</b><i /></div>
       </footer>
       {showAdmin && (

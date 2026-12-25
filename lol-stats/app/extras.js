@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { TIERS, TIER_ES, MODE_KEY } from '@/lib/queues';
-import { APEX, nick, pct, entry, tierName, Avatar, Wr, kdaOf, iconUrl, hide, ago } from './ui';
+import { APEX, nick, pct, entry, tierName, Avatar, Wr, kdaOf, iconUrl, hide, ago, isFresh } from './ui';
+import { Backdrop, mvpOf } from './backdrop';
 import { Empty } from './empty';
 
 const ROLE = { TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Soporte' };
@@ -27,14 +28,22 @@ export function FormDots({ p }) {
 /* ---------- Últimas partidas del grupo en el modo elegido ---------- */
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const LG_SHORT = 6; // en móvil, partidas a la vista antes de pulsar «Ver las 12» (en escritorio salen todas; ver .lg en pagecss.js)
-export function LastGames({ list, modeName, ver, now, sync, canOpen, onOpen }) {
+export function LastGames({ list, modeName, ver, now, sync, lastRefresh, canOpen, onOpen }) {
   const [open, setOpen] = useState(false);
   const games = list || [];
+  // Punto de sincronización: late mientras los datos estén al día y se apaga si se quedan antiguos
+  const fresh = isFresh(lastRefresh, now);
+  const st = sync?.state === 'busy' || sync?.state === 'err' ? sync.state : fresh ? 'ok' : 'old';
   return (
     <>
       <div className="lg-head">
+        <Backdrop champ={mvpOf(games[0])?.c} className="bd-lg" />
         <h2 className="sec" id="partidas">Últimas partidas · {modeName}</h2>
-        <span className={`lg-sync ${sync?.state || ''}`} role="status">{sync && <><i aria-hidden="true" />{sync.text}</>}</span>
+        <span className={`lg-sync ${st}`}>
+          <i className={st === 'ok' ? 'beat' : ''} aria-hidden="true" />
+          <span role="status">{st === 'old' ? 'Pendiente de actualizar' : sync?.text || 'Sincronizado'}</span>
+          {lastRefresh && <span className="lg-ago">{ago(now - lastRefresh)}</span>}
+        </span>
       </div>
       {!games.length && <Empty title={`Sin partidas en ${modeName}`} hint="Aparecerán aquí en cuanto alguien del grupo juegue una y se descargue." />}
       {games.length > 0 && (

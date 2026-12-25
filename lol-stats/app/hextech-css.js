@@ -1,4 +1,5 @@
 import { SCENES_CSS } from './scenes-css';
+import { POLISH_CSS } from './polish-css';
 
 // Capa visual Hextech / Grieta del Invocador. Solo CSS: se carga después de PAGE_CSS y no contiene lógica.
 // Oro = rango y selección. Cian arcano = energía y victoria. En lo que se mueve: solo transform, opacity y clip-path.
@@ -19,12 +20,9 @@ export const HEXTECH_CSS = `
 
 /* ---------- Atmósfera ---------- */
 /* body pintaba su fondo por encima de la capa ambiental: con su propio contexto, el fondo animado por fin se ve */
-body{isolation:isolate;background:radial-gradient(1200px 560px at 50% -160px,rgba(10,200,185,.10),transparent 70%),linear-gradient(180deg,#04111f 0,var(--abyss) 900px) no-repeat var(--abyss)}
-[data-theme="light"] body{background:radial-gradient(1200px 560px at 50% -160px,rgba(10,168,156,.10),transparent 70%),var(--abyss)}
-.aurora::before{left:-30vmax;top:-34vmax;background:radial-gradient(circle,rgba(10,200,185,.10),transparent 62%)}
-.aurora::after{right:-30vmax;top:16vmax;background:radial-gradient(circle,rgba(3,120,171,.13),transparent 62%)}
+body{isolation:isolate;background:radial-gradient(1200px 560px at 50% -160px,var(--q-top),transparent 70%),linear-gradient(180deg,#04111f 0,var(--abyss) 900px) no-repeat var(--abyss)}
+[data-theme="light"] body{background:radial-gradient(1200px 560px at 50% -160px,var(--q-top),transparent 70%),var(--abyss)}
 /* La antigua rejilla pasa a ser neblina de la Grieta */
-/* Sobresale por abajo: al flotar dejaba ver una franja del color antiguo en el borde de la pantalla */
 .aurora .grid{inset:auto -30% -8vh;height:54vh;opacity:1;-webkit-mask-image:none;mask-image:none;background:
   radial-gradient(38% 60% at 22% 78%,rgba(120,190,205,.075),transparent 70%),
   radial-gradient(44% 52% at 58% 88%,rgba(90,160,190,.07),transparent 70%),
@@ -42,7 +40,6 @@ body{isolation:isolate;background:radial-gradient(1200px 560px at 50% -160px,rgb
 .aurora .r1{width:46vmin;height:46vmin;left:-16vmin;top:52vh;background:var(--cyan)}
 .aurora .r2{display:none}
 [data-theme="light"] .aurora .rune{opacity:.09}
-[data-theme="light"] .aurora::after{background:radial-gradient(circle,rgba(3,120,171,.08),transparent 62%)}
 [data-theme="light"] .aurora .grid{opacity:.5}
 
 /* Silueta de la Grieta tras la cabecera */
@@ -52,8 +49,8 @@ body{isolation:isolate;background:radial-gradient(1200px 560px at 50% -160px,rgb
 .rf-far{fill:#0c2338}.rf-mid{fill:#0a1c30}.rf-near{fill:#04101c}
 .rf-stone{fill:#11304a}.rf-nexus .rf-stone{fill:#123450}
 .rf-edge{fill:none;stroke:rgba(200,155,60,.38);stroke-width:1.6}
-.rf-core{fill:#0ab5aa}.rf-mid .rf-core{opacity:.6}.rf-shade{fill:#067d83}.rf-facet{fill:none;stroke:rgba(205,250,250,.45);stroke-width:1}
-.rf-glow{position:absolute;left:70.6%;top:60%;width:440px;height:440px;margin:-220px 0 0 -220px;background:radial-gradient(circle,rgba(10,200,185,.30),rgba(10,200,185,.08) 38%,transparent 66%);opacity:.7}
+.rf-core{fill:color-mix(in srgb,var(--qe) 90%,#000)}.rf-mid .rf-core{opacity:.6}.rf-shade{fill:color-mix(in srgb,var(--qe) 62%,#04222b)}.rf-facet{fill:none;stroke:rgba(205,250,250,.45);stroke-width:1}
+.rf-glow{position:absolute;left:70.6%;top:60%;width:440px;height:440px;margin:-220px 0 0 -220px;background:radial-gradient(circle,color-mix(in srgb,var(--qe) 30%,transparent),color-mix(in srgb,var(--qe) 8%,transparent) 38%,transparent 66%);opacity:.7}
 [data-theme="light"] .rf-far{fill:#e6ddc6}[data-theme="light"] .rf-mid{fill:#dbd0b3}[data-theme="light"] .rf-near{fill:#cdbf9b}
 [data-theme="light"] .rf-stone{fill:#cfc19c}[data-theme="light"] .rf-core{fill:#6cbdb4}[data-theme="light"] .rf-shade{fill:#4fa39b}
 [data-theme="light"] .rf-glow{opacity:.35}
@@ -104,7 +101,7 @@ input,select{caret-color:var(--cyan)}
   linear-gradient(90deg,transparent,rgba(200,155,60,.5) 14%,#c89b3c 42%,transparent calc(50% - 74px)) left center/100% 1px no-repeat,
   linear-gradient(270deg,transparent,rgba(200,155,60,.5) 14%,#c89b3c 42%,transparent calc(50% - 74px)) right center/100% 1px no-repeat}
 /* Energía: la línea cian avanza con el scroll y lleva una chispa en la punta */
-.nav .progress{left:0;bottom:-1px;height:2px;opacity:1;transform:translateX(calc((var(--sp,0) - 1)*100%));background:linear-gradient(90deg,transparent,rgba(10,200,185,.5) 55%,#6ff7ea);transition:none;clip-path:inset(-8px -8px -8px 0)}
+.nav .progress{left:0;bottom:-1px;height:2px;opacity:1;transform:translateX(calc((var(--sp,0) - 1)*100%));background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qe) 50%,transparent) 55%,color-mix(in srgb,var(--qe) 72%,#fff));transition:none;clip-path:inset(-8px -8px -8px 0)}
 .nav .progress::after{content:"";position:absolute;right:0;top:-3px;width:8px;height:8px;background:#d8fffb;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 /* Emblema: rombo que gira al bajar */
 .nav .brand{display:inline-flex;align-items:center;gap:13px;background:linear-gradient(180deg,#f7e7bd,#c89b3c 62%,#9a7128);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -116,7 +113,7 @@ input,select{caret-color:var(--cyan)}
 .nav .links a.cur::after{transform:translateY(0) rotate(45deg) scale(1);opacity:calc(1 - var(--ink,0))}
 .nav .links a.cur{color:#fff4d6}
 .nav .links::before{content:"";position:absolute;z-index:0;left:0;bottom:0;width:100px;height:100%;transform-origin:0 50%;transform:translateX(var(--ix,0)) scaleX(var(--iw,.6));opacity:var(--ink,0);pointer-events:none;
-  background:linear-gradient(90deg,transparent,#0ac8b9 22%,#c9fffa 50%,#0ac8b9 78%,transparent) bottom/100% 2px no-repeat,radial-gradient(50% 78% at 50% 100%,rgba(10,200,185,.34),transparent)}
+  background:linear-gradient(90deg,transparent,var(--qe) 22%,color-mix(in srgb,var(--qe) 24%,#fff) 50%,var(--qe) 78%,transparent) bottom/100% 2px no-repeat,radial-gradient(50% 78% at 50% 100%,color-mix(in srgb,var(--qe) 34%,transparent),transparent)}
 .nav .morebtn.cur{color:#fff4d6}
 /* Piezas metálicas de esquinas cortadas: el fondo es el filo y ::before, el interior */
 .nav .seg,.tools .ico-btn,.tools a.dcbtn,.nav .cta{--edge-m:linear-gradient(160deg,#e9cf8f,#8a6a2c 45%,#c89b3c);--fill:linear-gradient(180deg,#112a43,#071526);
@@ -133,7 +130,7 @@ input,select{caret-color:var(--cyan)}
 /* Selector de modo: la placa dorada se desliza (tres columnas con proporción fija = solo hay que mover y escalar) */
 .nav .seg{display:grid;grid-template-columns:1.15fr .75fr 1.2fr;padding:1px;overflow:visible;--cut:10px}
 .nav .seg:not(:has(button:nth-child(3))){grid-template-columns:1.15fr .75fr}
-.nav .seg::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:0 50%;transform:translateX(0) scaleX(.371);background:linear-gradient(180deg,rgba(255,255,255,.5),transparent 9%),linear-gradient(0deg,#6ff7ea 3px,transparent 3px),var(--plate)}
+.nav .seg::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:0 50%;transform:translateX(0) scaleX(.371);background:linear-gradient(180deg,rgba(255,255,255,.5),transparent 9%),linear-gradient(0deg,color-mix(in srgb,var(--qe) 72%,#fff) 3px,transparent 3px),var(--plate)}
 .nav .seg:has(button:nth-child(2).on)::before{transform:translateX(37.1%) scaleX(.242)}
 .nav .seg:has(button:nth-child(3).on)::before{transform:translateX(61.3%) scaleX(.387)}
 .nav .seg:not(:has(button:nth-child(3)))::before{transform:translateX(0) scaleX(.605)}
@@ -163,8 +160,8 @@ input,select{caret-color:var(--cyan)}
 /* ---------- Cabecera ---------- */
 main#top>.top{padding:20px 0 24px;border-bottom-color:var(--edge);overflow-x:clip}
 .mark{font-size:clamp(3rem,6.4vw,5.2rem);filter:none;animation:none;text-shadow:none}
-.top::after{width:100%;height:1px;bottom:-1px;background:linear-gradient(90deg,var(--gold),rgba(10,200,185,.55) 26%,transparent 70%)}
-.top::before{content:"";position:absolute;z-index:1;left:0;bottom:-2px;width:16%;height:3px;opacity:0;background:linear-gradient(90deg,transparent,var(--cyan),#d8fffb,transparent)}
+.top::after{width:100%;height:1px;bottom:-1px;background:linear-gradient(90deg,var(--qg),color-mix(in srgb,var(--qe) 55%,transparent) 26%,transparent 70%)}
+.top::before{content:"";position:absolute;z-index:1;left:0;bottom:-2px;width:16%;height:3px;opacity:0;background:linear-gradient(90deg,transparent,var(--qe),color-mix(in srgb,var(--qe) 18%,#fff),transparent)}
 .fresh{border-color:var(--edge);background:rgba(4,16,30,.8)}
 .dot{background:var(--cyan)}
 aside.promo{border-color:var(--edge);background:rgba(5,16,31,.93);box-shadow:0 14px 34px -14px rgba(0,0,0,.7)}
@@ -184,7 +181,7 @@ aside.promo::before{display:none}
 
 /* ---------- Títulos de sección ---------- */
 .sec::before{background:var(--plate);box-shadow:none;outline:1px solid var(--edge-hi);outline-offset:3px}
-.sec::after{background:linear-gradient(90deg,var(--gold),rgba(10,200,185,.5) 34%,transparent 88%);transform-origin:0 50%}
+.sec::after{background:linear-gradient(90deg,var(--qg),color-mix(in srgb,var(--qe) 50%,transparent) 34%,transparent 88%);transform-origin:0 50%}
 .podium-cap{margin-top:34px;font-size:1.15rem;letter-spacing:.08em}
 
 /* ---------- Podio ---------- */
@@ -201,10 +198,10 @@ aside.promo::before{display:none}
 .pod .sub{border-top-color:rgba(200,155,60,.3)}
 .pod .sub b{font-size:1.2rem;font-weight:700}
 .pod .lp b{box-shadow:none}
-.pod.first{border-color:var(--gold);box-shadow:0 26px 60px -22px rgba(0,0,0,.9)}
+.pod.first{border-color:color-mix(in srgb,var(--qg) 60%,#c89b3c);box-shadow:0 26px 60px -22px rgba(0,0,0,.9)}
 /* Escudo del n.º 1: un aro de energía que respira por dentro del marco */
 .pod.first::before{inset:0;border:0;border-radius:inherit;z-index:1;opacity:.45;
-  box-shadow:inset 0 0 0 1px rgba(240,220,164,.55),inset 0 0 0 4px rgba(10,200,185,.14),inset 0 0 46px rgba(10,200,185,.34)}
+  box-shadow:inset 0 0 0 1px rgba(240,220,164,.55),inset 0 0 0 4px color-mix(in srgb,var(--qe) 14%,transparent),inset 0 0 46px color-mix(in srgb,var(--qe) 34%,transparent)}
 
 /* ---------- Superficies comunes ---------- */
 .wrap,.card,.chartbox,.ix-box,.hours,.cmp,.story,.about,.aw,.cm-card,.combo,.wk-tiles>div,.mbr,.adm-card,.admin,.week .wrap{border-color:var(--edge)}
@@ -242,9 +239,6 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 .lg-p small b{font-size:1rem;font-weight:700;color:var(--gold-hi);letter-spacing:.01em}
 .lg-k{margin-left:5px}
 .lg-p img{width:40px;height:40px}
-/* Barrido de luz (slash) al pasar el ratón: cruza una vez y vuelve a su sitio sin verse */
-.lg-g::after{content:"";position:absolute;z-index:1;top:-20%;bottom:-20%;left:0;width:26%;pointer-events:none;transform:translateX(-140%) skewX(-20deg);
-  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--rc) 26%,transparent) 62%,rgba(255,255,255,.2) 92%,transparent)}
 [data-theme="light"] .lg-g{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 15%,transparent),transparent 50%),rgba(255,253,248,.94)}
 
 /* ---------- Clasificación ---------- */
@@ -295,8 +289,8 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 /* Un solo filo que se apaga hacia los lados, con la gema de la barra; la segunda línea desaparece */
 .foot{margin-top:84px;padding-bottom:34px}
 .foot-line{max-width:640px;gap:0;height:18px;background:${GEM} center/150px 18px no-repeat}
-.foot-line i,[data-theme="light"] .foot-line i{opacity:.7;background:linear-gradient(90deg,transparent,rgba(10,200,185,.45) 40%,var(--gold))}
-.foot-line i:last-child,[data-theme="light"] .foot-line i:last-child{background:linear-gradient(270deg,transparent,rgba(10,200,185,.45) 40%,var(--gold))}
+.foot-line i,[data-theme="light"] .foot-line i{opacity:.7;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--q-e) 45%,transparent) 40%,var(--gold))}
+.foot-line i:last-child,[data-theme="light"] .foot-line i:last-child{background:linear-gradient(270deg,transparent,color-mix(in srgb,var(--q-e) 45%,transparent) 40%,var(--gold))}
 .foot-line b{width:150px;visibility:hidden}
 .foot-line.thin{display:none}
 
@@ -323,12 +317,13 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 /* ---------- Ratón: solo con puntero fino ---------- */
 .card:hover,.aw:hover,.mbr:hover,.pod:hover,.mtile:hover{box-shadow:0 10px 26px -14px rgba(0,0,0,.65)}
 @media (hover:hover) and (pointer:fine){
-  .card:hover,.aw:hover,.cm-card:hover,button.mbr:hover,.wk-tiles>div:hover,.ix-tile:hover{border-color:rgba(10,200,185,.5)}
-  .card:hover,.aw:hover,button.mbr:hover{transform:translateY(-2px)}
+  .card:hover,.aw:hover,.cm-card:hover,button.mbr:hover,.wk-tiles>div:hover,.ix-tile:hover{border-color:var(--q-line)}
+  .aw:hover,button.mbr:hover{transform:translateY(-2px)}
+  .card:hover{transform:none}
   .pod:hover{transform:translateY(-3px);border-color:var(--gold);box-shadow:0 26px 60px -22px rgba(0,0,0,.9)}
   .pod:hover .art{transform:scale(1.035)}
   .pod:hover .art.artup{transform:scale(1.15)}
-  .card:hover .banner img:not(.artup){transform:scale(1.03)}
+  .banner:hover img:not(.artup){transform:scale(1.03)}
   .lg-g:hover{border-color:color-mix(in srgb,var(--rc) 72%,transparent)}
 }
 @media (hover:none){.card:hover,.aw:hover,.pod:hover,.mbr:hover,.tl:hover,.kvid:hover{transform:none}.champ:hover img,.mtile:hover img{transform:none}}
@@ -389,8 +384,6 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   .sec.rv.in::after{transform:none;transition:transform .9s var(--ease-out) .08s}
   .sec.rv.in::before{transform:rotate(45deg);transition:transform .6s var(--ease-out)}
 
-  @media (hover:hover) and (pointer:fine){.lg-g:hover::after{transform:translateX(420%) skewX(-20deg);transition:transform .62s var(--ease-out)}}
-
   /* Detalles ligados al scroll (donde el navegador lo permite) */
   @supports (animation-timeline:view()){
     .rift svg{animation:hxPar linear both;animation-timeline:scroll(root);animation-range:0 620px}
@@ -411,7 +404,7 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 [data-theme="light"] .trail i{background:#0a8f86}[data-theme="light"] .trail i:nth-child(3n){background:#b98a2c}
 /* Círculo rúnico tras el n.º 1 */
 .podium{position:relative;isolation:isolate}
-.podium:not(.few)::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:680px;height:680px;margin:-370px 0 0 -340px;background:var(--gold);opacity:.16;-webkit-mask:${RUNE} center/contain no-repeat;mask:${RUNE} center/contain no-repeat}
+.podium:not(.few)::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:680px;height:680px;margin:-370px 0 0 -340px;background:var(--qg);opacity:.16;-webkit-mask:${RUNE} center/contain no-repeat;mask:${RUNE} center/contain no-repeat}
 /* Luz que sigue al ratón y tajo de luz en el podio, las maestrías y las cabeceras de campeón */
 .pod .sub::before,.mtile::before{content:"";position:absolute;left:-150px;top:-150px;width:300px;height:300px;opacity:0;pointer-events:none;transform:translate(var(--gx,150px),var(--gy,150px));background:radial-gradient(circle,rgba(143,245,255,.24),transparent 66%)}
 .mtile::before{z-index:1}
@@ -426,8 +419,7 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   .tools .ico-btn:not(.on):hover{color:#fff;--edge-m:linear-gradient(160deg,#c9fffa,#0ac8b9)}
   [data-theme="light"] .tools .ico-btn:not(.on):hover{color:#05645e;--edge-m:#05756d}
   .rank tr:hover .av,.duo:hover .av,.duo-top:hover .av,.cm-fav:hover .av,.aw:hover .av,.rolecard:hover .av{box-shadow:0 0 0 1px var(--navy),0 0 16px 1px var(--ring,var(--gold))}
-  .lg-g:hover .lg-p img{box-shadow:0 0 0 1px var(--rc),0 0 16px -1px var(--rc)}
-  .lg-p:hover img,.champ:hover img,.mm:hover img{transform:scale(1.1)}
+  .champ:hover img,.mm:hover img{transform:scale(1.1)}
   .champ:hover img{box-shadow:0 0 14px -1px var(--cyan)}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -439,13 +431,13 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   @media (hover:hover) and (pointer:fine){
     .pod:hover{transform:perspective(1000px) translateY(-4px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,border-color var(--t-fast) ease}
     .mtile:hover{transform:perspective(600px) translateY(-3px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .16s ease-out,border-color var(--t-fast) ease}
-    .card:hover,.card.rv.in:hover,.aw:hover,.aw.rv.in:hover,.cm-fav:hover,.duo-top:hover,.founder:hover{transform:perspective(1100px) translateY(-2px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,border-color var(--t-fast) ease}
+    .aw:hover,.aw.rv.in:hover,.duo-top:hover,.founder:hover{transform:perspective(1100px) translateY(-2px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,border-color var(--t-fast) ease}
     .pod:hover .art:not(.artup){transform:scale(1.08) translate(var(--px,0),var(--py,0));transition-duration:.25s}
     .mtile:hover img{transform:scale(1.12) translate(var(--px,0),var(--py,0));transition-duration:.25s}
-    .card:hover .banner img:not(.artup){transform:scale(1.08) translate(var(--px,0),var(--py,0));transition-duration:.3s}
+    .banner:hover img:not(.artup){transform:scale(1.08) translate(var(--px,0),var(--py,0));transition-duration:.3s}
     .pod .sub::before,.mtile::before{transition:opacity .25s ease}
     .pod:hover .sub::before,.mtile:hover::before{opacity:1}
-    .pod:hover .sub::after,.card:hover .banner::before{transform:translateX(430%) skewX(-22deg);transition:transform .75s var(--ease-out)}
+    .pod:hover .sub::after,.banner:hover::before{transform:translateX(430%) skewX(-22deg);transition:transform .75s var(--ease-out)}
     .nav .cta:hover::after,.tools .ico-btn:hover::after{transform:translateX(330%) skewX(-20deg);transition:transform .6s var(--ease-out)}
   }
 }
@@ -478,4 +470,4 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 }
 @media (max-width:480px){.nav .brand{display:none}}
 @media (max-width:380px){.nav .seg button{font-size:.69rem}}
-${SCENES_CSS}`;
+${SCENES_CSS}${POLISH_CSS}`;

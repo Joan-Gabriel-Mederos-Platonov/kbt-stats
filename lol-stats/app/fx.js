@@ -1,12 +1,15 @@
 // Detalles que responden al ratón. Solo decoración: escribe variables CSS y mueve chispas; no lee ni cambia datos.
 import { useEffect, useRef } from 'react';
+import { useCalm } from './prefs';
 
-const TILT = [['.pod', 6], ['.mtile', 9], ['.duo-top', 1.6], ['.card', 2.2], ['.aw', 3], ['.cm-fav', 3], ['.founder', 2.5]];
+// Solo piezas grandes o destacadas. Las filas y las tarjetas con listas de datos no se inclinan; en ellas solo se mueve la ilustración de la cabecera
+const TILT = [['.pod', 6], ['.mtile', 9], ['.duo-top', 1.6], ['.banner', 0], ['.aw', 3], ['.founder', 2.5]];
 const TRAIL = '.podium,main#top>.top,.duo-top,.story';
 const SPARKS = 14;
 
 export function Fx() {
   const pool = useRef(null);
+  const calm = useCalm();
 
   // Indicador del menú: se desliza hasta la sección activa
   useEffect(() => {
@@ -25,9 +28,22 @@ export function Fx() {
     return () => { mo.disconnect(); ro.disconnect(); };
   }, []);
 
+  // El polvo y la niebla llegan justo hasta el final del podio, y se paran cuando ya no se ven
+  useEffect(() => {
+    const hero = document.querySelector('.aurora.hero'), main = document.getElementById('top');
+    if (!hero || !main) return undefined;
+    const fit = () => {
+      const end = main.querySelector('.podium') || main.querySelector('.podium-cap');
+      if (end) hero.style.setProperty('--hero-h', `${Math.round(end.getBoundingClientRect().bottom + window.scrollY + 60)}px`);
+    };
+    const ro = new ResizeObserver(fit); ro.observe(main);
+    const io = new IntersectionObserver(([e]) => hero.classList.toggle('off', !e.isIntersecting)); io.observe(hero);
+    return () => { ro.disconnect(); io.disconnect(); };
+  }, []);
+
   // Inclinación 3D, luz que sigue al puntero y estela de chispas
   useEffect(() => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (calm || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
     const sparks = [...pool.current.children];
     let raf = 0, ev = null, el = null, box = null, max = 0, n = 0, sx = 0, sy = 0;
     const drop = () => { if (el) ['--rx', '--ry', '--gx', '--gy', '--px', '--py'].forEach((k) => el.style.removeProperty(k)); el = null; };
@@ -62,7 +78,7 @@ export function Fx() {
     document.documentElement.addEventListener('pointerleave', reset);
     window.addEventListener('scroll', reset, { passive: true });
     return () => { document.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', reset); window.removeEventListener('scroll', reset); if (raf) cancelAnimationFrame(raf); drop(); };
-  }, []);
+  }, [calm]);
 
   return <div className="trail" ref={pool} aria-hidden="true">{Array.from({ length: SPARKS }, (_, i) => <i key={i} />)}</div>;
 }

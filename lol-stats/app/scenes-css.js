@@ -87,6 +87,16 @@ export const SCENES_CSS = `
 /* Móvil: recorrido más corto y tajo más fino */
 @media (max-width:860px){.sc-devour{height:118vh}.sc-slash{height:106vh}.stage .plasma{top:-70px;height:140px;background-size:717px 140px}.stage .core{top:-11px;height:22px}.stage .fog u{background-size:900px 100%}@keyframes fog-x{to{transform:translate3d(-900px,0,0)}}.stage .wave.a{height:40vh;background-size:760px 100%}.stage .wave.b{height:30vh}.stage .wave.c{top:44px;background-size:1100px 100%}.stage .foam{top:-24px;height:48px}}
 html.tv .scene{display:none}
-@media (prefers-reduced-motion:reduce){.scene{display:none}}
+/* Modo tranquilo: la escena es una ilustración quieta en su sitio, con los bordes fundidos. No es fija ni tapa nada */
+html.calm .scene{position:relative;height:clamp(340px,62vh,620px);margin:64px 0 -18px}
+html.calm .stage{position:absolute;z-index:0;height:100%;visibility:visible;border-radius:var(--r);
+  --fade:linear-gradient(180deg,transparent,#000 var(--ft,13%),#000 87%,transparent),linear-gradient(90deg,transparent,#000 3.5%,#000 96.5%,transparent);
+  -webkit-mask-image:var(--fade);-webkit-mask-composite:source-in;mask-image:var(--fade);mask-composite:intersect}
+html.calm .stage *{will-change:auto!important}
+html.calm .stage:not([data-near]){visibility:hidden}
+@media (max-width:860px){html.calm .scene{height:min(118vw,64vh);margin:46px 0 -14px}html.calm .sc-slash .stage{--ft:18%}
+  /* en móvil el dibujo de Yone acaba dentro del cuadro: su borde superior se funde para que la espada no salga cortada */
+  html.calm .yo .who3 img:nth-child(2){-webkit-mask-image:linear-gradient(180deg,transparent 1%,#000 24%);mask-image:linear-gradient(180deg,transparent 1%,#000 24%)}
+  html.calm .yo .who3 img:nth-child(3){-webkit-mask-image:linear-gradient(180deg,transparent 2%,#000 40%);mask-image:linear-gradient(180deg,transparent 2%,#000 40%)}}
 @media print{.scene{display:none}}
 `;
