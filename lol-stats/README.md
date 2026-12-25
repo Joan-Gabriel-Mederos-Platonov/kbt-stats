@@ -28,6 +28,12 @@ Next.js + Supabase, pensada para desplegar en Vercel.
 - Para refrescar más a menudo, crea una tarea gratis en cron-job.org que llame cada 15–30 min a:
   `https://TU-APP.vercel.app/api/refresh?key=TU_CRON_SECRET`
 
+- Además, cada vez que un miembro con sesión abre o recarga la web se buscan partidas nuevas en segundo plano
+  (como mucho una búsqueda en Riot cada 2 minutos para toda la web, para no gastar la cuota de la clave).
+
+## Últimas partidas
+Ejecuta `ultimas-partidas.sql` una vez en Supabase para que la sección enseñe también la duración de cada partida.
+
 ## Gestión
 Botón «Gestionar grupos y jugadores» (abajo en la web) → contraseña `ADMIN_PASSWORD`.
 Desde ahí añades jugadores (Nombre#TAG), los quitas, o creas más grupos. Sin límite fijo de participantes.

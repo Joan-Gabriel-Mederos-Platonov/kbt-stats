@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { queueName, eloValue, R5_QUEUE, QUEUE_ORDER } from '@/lib/queues';
 import { TIER_COLOR, APEX, nick, pct, entry, tierName, iconUrl, hide, Emblem, Avatar, setAvatars, setTiers, avatarOf, avatarSrc, avatarBig, ago, kdaOf, short, Wr, heatStyle } from './ui';
 import { LfgBar, ProfileLine, GoalBar, PTag, MaintenanceScreen } from './community';
 import { COMMUNITY_CSS } from './community-css';
-import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBanner, Awards, LpChart, RolesGrid, Partners } from './extras';
+import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBanner, LastGames, Awards, LpChart, RolesGrid, Partners } from './extras';
 import { PAGE_CSS } from './pagecss';
 import { Defer, Lazy, part } from './lazy';
 import { Empty } from './empty';
@@ -66,7 +66,7 @@ function AppPromo() {
   );
 }
 
-const SECTIONS = [['ranking', 'Ranking'], ['winrates', 'Winrates'], ['maestrias', 'Maestrías'], ['campeones', 'Campeones'], ['roles', 'Roles'], ['duos', 'Duos'], ['combos', 'Combos'], ['ideal', 'Equipo ideal'], ['premios', 'Premios'], ['objetivos', 'Objetivos'], ['retos', 'Retos'], ['trivia', 'Trivia'], ['evolucion', 'Evolución'], ['carrera', 'Carrera'], ['mes', 'Mes a mes'], ['tilt', 'Rachas'], ['horarios', 'Horarios'], ['comparador', 'Comparar'], ['resumen', 'Resumen'], ['temporadas', 'Temporadas'], ['kbt', 'KBT'], ['integrantes', 'Integrantes']];
+const SECTIONS = [['partidas', 'Partidas'], ['ranking', 'Ranking'], ['winrates', 'Winrates'], ['maestrias', 'Maestrías'], ['campeones', 'Campeones'], ['roles', 'Roles'], ['duos', 'Duos'], ['combos', 'Combos'], ['ideal', 'Equipo ideal'], ['premios', 'Premios'], ['objetivos', 'Objetivos'], ['retos', 'Retos'], ['trivia', 'Trivia'], ['evolucion', 'Evolución'], ['carrera', 'Carrera'], ['mes', 'Mes a mes'], ['tilt', 'Rachas'], ['horarios', 'Horarios'], ['comparador', 'Comparar'], ['resumen', 'Resumen'], ['temporadas', 'Temporadas'], ['kbt', 'KBT'], ['integrantes', 'Integrantes']];
 const WIDE_IDS = ['roles', 'objetivos']; // en pantallas muy anchas salen en la barra, no en «Más»
 const MORE_IDS = ['roles', 'trivia', 'carrera', 'mes', 'tilt', 'horarios', 'resumen', 'temporadas', 'objetivos', 'retos', 'kbt', 'integrantes']; // en escritorio van dentro de «Más»
 // Integrantes con vídeo de presentación: nombre (para buscar la cuenta) y archivo en /public
@@ -90,6 +90,10 @@ export default function Home() {
   const [duoView, setDuoView] = useState('list'); // list | map
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [sync, setSync] = useState(null); // búsqueda de partidas nuevas: { state: 'busy' | 'ok' | 'err', text }
+  const gidRef = useRef(null); // grupo que se está viendo (la búsqueda dura unos segundos y se puede cambiar de grupo mientras)
+  const autoSynced = useRef(false);
+  const loadSeq = useRef(0);
   const [pw, setPw] = useState('');
   const [adminOk, setAdminOk] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
@@ -147,13 +151,17 @@ export default function Home() {
   const [sort, setSort] = useState(null); // { k, dir } de la tabla de clasificación
 
   const load = useCallback(async (g) => {
+    const n = ++loadSeq.current;
+    if (g) gidRef.current = g;
     const saved = sessionStorage.getItem('adminpw');
     const r = await fetch(`/api/stats${g ? `?group=${g}` : ''}`, { cache: 'no-store', headers: saved ? { 'x-admin-password': saved } : {} });
     if (r.status === 401) { setStatsLocked(true); return null; }
     setStatsLocked(false);
-    const d = await r.json();
+    const d = await r.json().catch(() => null);
+    if (!d?.groups) return null; // el servidor falló: se conserva lo que ya se estaba viendo
+    if (n !== loadSeq.current) return d; // hay otra carga más reciente en marcha: esta ya no se pinta
     setData(d);
-    if (d.group) setGid(d.group.id);
+    if (d.group) { setGid(d.group.id); gidRef.current = d.group.id; }
     return d;
   }, []);
 
@@ -203,8 +211,12 @@ export default function Home() {
 
   // Botón «Actualizar»: busca al momento partidas nuevas de todas las cuentas y quién está jugando,
   // y vuelve a cargar todo lo que sale de las partidas (KDA, winrate, clasificación…). Si no hay nada nuevo, lo dice.
-  async function refresh() {
-    setBusy(true); setMsg('Buscando partidas nuevas…');
+  // auto: la misma búsqueda al cargar la página, sin avisos grandes (solo el indicador de «Últimas partidas»).
+  async function refresh(auto = false) {
+    const say = auto ? () => {} : setMsg;
+    const reload = () => load(gidRef.current);
+    setBusy(true); say('Buscando partidas nuevas…'); setSync({ state: 'busy', text: 'Buscando partidas nuevas…' });
+    let end = { state: 'ok', text: 'Al día' };
     const nextTxt = (t) => {
       if (!t) return '';
       const m = Math.max(1, Math.round((t - Date.now()) / 60000));
@@ -223,44 +235,58 @@ export default function Home() {
         try { d = JSON.parse(text); } catch {
           // Vercel cortó esta tanda por tiempo: lo ya descargado está guardado, se reintenta
           if (++fails > 8) throw new Error('El servidor no responde. Inténtalo de nuevo en unos minutos.');
-          setMsg('Tanda lenta, reintentando…');
+          say('Tanda lenta, reintentando…');
           continue;
         }
         if (r && (r.status === 401 || r.status === 429 || r.status === 503)) {
           // Sin sesión no se busca en Riot, pero sí se recargan los datos guardados
-          await Promise.all([load(gid), loadLive()]);
-          setMsg(`${d.error || 'No autorizado.'} Datos recargados.`);
+          await Promise.all([reload(), loadLive()]);
+          say(`${d.error || 'No autorizado.'} Datos recargados.`);
+          end = { state: 'err', text: 'No se han buscado partidas nuevas' };
           break;
         }
         if (d.error) throw new Error(d.error);
         if (d.busy) {
           // Otra actualización (de otra persona o del cron) está en marcha: se espera a que termine
-          if (++waits > 8) { await Promise.all([load(gid), loadLive()]); setMsg('Otra actualización sigue en marcha. Datos recargados; vuelve a pulsar en un momento.'); break; }
-          setMsg('Otra actualización está en marcha, esperando…');
+          if (++waits > 8) { await Promise.all([reload(), loadLive()]); say('Otra actualización sigue en marcha. Datos recargados; vuelve a pulsar en un momento.'); end = { state: 'ok', text: 'Datos recargados' }; break; }
+          say('Otra actualización está en marcha, esperando…');
           await new Promise((res) => setTimeout(res, 5000));
           continue;
         }
         if (d.live) setLive(d.live);
         if (d.upToDate) {
-          await Promise.all([load(gid), d.live ? null : loadLive()]);
-          setMsg(`Todo actualizado: se comprobó ${ago(Date.now() - d.checkedAt)} y no hace falta repetir.${liveTxt(d.live)}${nextTxt(d.nextAuto)}`);
+          const fresh = auto && data?.lastRefresh >= d.checkedAt; // lo recién cargado ya incluye esa comprobación
+          await Promise.all([fresh ? null : reload(), d.live ? null : loadLive()]);
+          say(`Todo actualizado: se comprobó ${ago(Date.now() - d.checkedAt)} y no hace falta repetir.${liveTxt(d.live)}${nextTxt(d.nextAuto)}`);
           break;
         }
         added += d.newGames || 0;
-        await load(gid);
+        await reload();
         if (!d.pending) {
           const head = added
             ? `Listo: ${added === 1 ? '1 partida nueva' : `${added} partidas nuevas`}. Clasificación, KDA y winrate al día.`
             : 'Todo actualizado: no hay partidas nuevas desde la última comprobación.';
-          setMsg(`${head}${liveTxt(d.live)}${d.log?.length ? ` ${d.log.join(' · ')}` : ''}${nextTxt(d.nextAuto)}`);
+          if (added) end = { state: 'ok', text: added === 1 ? '1 partida nueva' : `${added} partidas nuevas` };
+          say(`${head}${liveTxt(d.live)}${d.log?.length ? ` ${d.log.join(' · ')}` : ''}${nextTxt(d.nextAuto)}`);
           break;
         }
-        setMsg(`Descargando partidas… quedan ${d.pending}`);
+        say(`Descargando partidas… quedan ${d.pending}`);
+        setSync({ state: 'busy', text: `Descargando partidas… quedan ${d.pending}` });
       }
-    } catch (e) { setMsg(`Error: ${e.message}`); }
+    } catch (e) { say(`Error: ${e.message}`); end = { state: 'err', text: 'No se pudieron buscar partidas nuevas' }; }
+    setSync(end);
     setNow(Date.now());
     setBusy(false);
   }
+
+  // Al cargar la página se buscan partidas nuevas una vez, en segundo plano, en cuanto se sabe que hay sesión
+  // (sin sesión el servidor no gasta cuota de Riot). Mientras tanto ya se ve lo guardado.
+  const canSync = !!data && (!!comm.me || adminOk);
+  useEffect(() => {
+    if (!canSync || autoSynced.current) return;
+    autoSynced.current = true;
+    if (!busy) refresh(true);
+  }, [canSync]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function admin(body) {
     let r;
@@ -621,7 +647,7 @@ export default function Home() {
           <button className={`ico-btn mebtn ${mem ? 'on' : ''}`} onClick={() => setMemberOpen(true)} title={mem ? `Sesión iniciada: ${nick(mem.name)}` : 'Acceso de miembros'} aria-label="Acceso de miembros"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg></button>
           <button className={`ico-btn tvbtn ${tv ? 'on' : ''}`} onClick={toggleTv} title="Modo TV: pantalla completa que recorre las secciones" aria-label="Modo TV">▣</button>
         </div>
-        <button className={`cta ${busy ? 'busy' : ''}`} onClick={refresh} disabled={busy} aria-label={busy ? 'Actualizando datos' : 'Actualizar datos'}><span className="lbl">{busy ? 'Actualizando…' : 'Actualizar'}</span><span className="ric" aria-hidden="true">⟳</span></button>
+        <button className={`cta ${busy ? 'busy' : ''}`} onClick={() => refresh()} disabled={busy} aria-label={busy ? 'Actualizando datos' : 'Actualizar datos'}><span className="lbl">{busy ? 'Actualizando…' : 'Actualizar'}</span><span className="ric" aria-hidden="true">⟳</span></button>
       </nav>
     <main id="top" tabIndex={-1}>
       <header className="top">
@@ -645,6 +671,8 @@ export default function Home() {
       {data.unresolved?.length > 0 && <div className="notice">Cuentas sin vincular: {data.unresolved.join(', ')}. Revisa que el Riot ID esté bien escrito.</div>}
 
       {comm.maintenance && <div className="mnt-bar" role="status"><b>🔒 La web está cerrada al público.</b><span className="dim">Solo la ves tú como administrador.</span><button type="button" className="mini" onClick={openAdmin}>Gestionar</button></div>}
+      <LastGames list={data.lastGames?.[mode]} modeName={modeName} ver={ver} now={now} sync={sync} canOpen={!!mem} onOpen={openProfile} />
+
       <LiveBanner live={live} players={players} champById={champById} />
       {mem && <Lazy h={0}><FavStrip favs={comm.myFavs} players={players} stats={comm.stats} curOf={curOf} ver={ver} tagOf={tagOf} onEdit={() => { setMemberTab('favoritos'); setMemberOpen(true); }} /></Lazy>}
       <LfgBar lfg={comm.lfg} players={players} me={mem} now={now} onChange={loadTags} />

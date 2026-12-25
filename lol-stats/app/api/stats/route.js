@@ -142,6 +142,31 @@ function buildInsights(rows, byPuuid) {
   return { roleStats, champBoard, tilt, monthly, months };
 }
 
+// ---------- «Últimas partidas»: las más recientes de cada modo clasificatorio ----------
+const LAST_N = 10;
+async function buildLastGames(sb, rows, byPuuid) {
+  const out = {};
+  for (const q of RANKED_Q) {
+    const games = {}; // una partida con varios miembros del grupo es una sola entrada
+    for (const r of rows) {
+      const p = byPuuid[r.puuid];
+      if (r.queue_id !== q || !p) continue;
+      const g = (games[r.match_id] ||= { id: r.match_id, t: Number(r.game_start), s: 0, pl: [] });
+      g.pl.push({ id: p.id, m: p.parent || p.id, n: p.name, c: r.champion, w: !!r.win, k: r.kills || 0, d: r.deaths || 0, a: r.assists || 0, r: r.position || '' });
+    }
+    out[q] = Object.values(games).sort((a, b) => b.t - a.t).slice(0, LAST_N);
+    for (const g of out[q]) g.pl.sort((a, b) => b.w - a.w || posIdx(a.r) - posIdx(b.r));
+  }
+  // Duración en segundos (0 = no se sabe todavía, o falta ultimas-partidas.sql)
+  const all = Object.values(out).flat();
+  if (all.length) {
+    const { data } = await sb.from('matches').select('match_id,duration').in('match_id', all.map((g) => g.id));
+    const dur = Object.fromEntries((data || []).map((r) => [r.match_id, r.duration || 0]));
+    for (const g of all) g.s = dur[g.id] || 0;
+  }
+  return out;
+}
+
 async function compute(req) {
   const sb = db();
   // Solo miembros con sesión (o el administrador) pueden ver los datos
@@ -255,6 +280,9 @@ async function compute(req) {
   let insights = { roleStats: {}, champBoard: [], tilt: {}, monthly: {}, months: [] };
   try { insights = buildInsights(rows.filter((r) => RANKED_Q.has(r.queue_id)), byPuuid); } catch (e) { console.error('insights', e); }
 
+  let lastGames = {};
+  try { lastGames = await buildLastGames(sb, rows, byPuuid); } catch (e) { console.error('lastGames', e); }
+
   const extras = (p) => {
     const g = [...p._g].sort((x, y) => y.t - x.t); // más recientes primero
     const recent = g.slice(0, 10).map((x) => ({ w: x.w, c: x.c, k: x.k, d: x.d, a: x.a, q: x.q, t: x.t }));
@@ -331,7 +359,7 @@ async function compute(req) {
   } catch (e) { console.error('records/goals', e); }
   const unresolved = players.filter((p) => !p.puuid).map((p) => `${p.game_name}#${p.tag_line}`);
 
-  const body = { groups, group, records, goals, players: out2, duos, combos, insights, seasons, teamChamps, pending: pending || 0, unresolved, seasonStart: seasonStartMs, lastRefresh };
+  const body = { groups, group, records, goals, players: out2, duos, combos, insights, seasons, teamChamps, lastGames, pending: pending || 0, unresolved, seasonStart: seasonStartMs, lastRefresh };
   cache[gid || 0] = { sig, t: Date.now(), body };
   return NextResponse.json(body);
 }

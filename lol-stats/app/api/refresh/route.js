@@ -193,6 +193,9 @@ async function runInner(req, ctx) {
     ({ processed, newGames } = await processQueue(sb, queue || [], { trackedSet, r5, timeLeft, fast: false, touched }));
   }
 
+  // Duración que falte en las partidas más recientes (sección «Últimas partidas»)
+  if (processed === queueLen) await fillDurations(sb, [[420], [440], r5ids], timeLeft, manual);
+
   // 5) Builds de partidas antiguas (guardadas antes de existir la columna «build»): solo cron/administrador,
   //    solo con la cola vacía y con el tiempo sobrante. Unas pocas por pasada, de la más nueva a la más antigua.
   //    El botón no hace estas tareas lentas: así responde rápido.
@@ -266,6 +269,29 @@ async function syncIds(sb, p, floor, timeLeft, minAgeSec, fast) {
   }
 }
 
+// Apunta una partida en «matches». Si aún no se ejecutó ultimas-partidas.sql (columna duration), se guarda sin duración
+async function saveMatch(sb, match_id, info) {
+  const row = { match_id, queue_id: info.queueId, game_start: info.gameStartTimestamp };
+  const res = await sb.from('matches').upsert({ ...row, duration: Math.round(info.gameDuration) || 0 });
+  return res.error && /duration/i.test(res.error.message) ? sb.from('matches').upsert(row) : res;
+}
+
+// «Últimas partidas»: completa la duración de las más recientes de cada modo que se guardaron antes de existir la columna.
+// Solo mira las 20 últimas por modo, así que tras las primeras pasadas no gasta ninguna petición a Riot.
+async function fillDurations(sb, groups, timeLeft, fast) {
+  try {
+    for (const queues of groups.filter((g) => g.length)) {
+      const { data, error } = await sb.from('matches').select('match_id,duration').in('queue_id', queues).order('game_start', { ascending: false }).limit(20);
+      if (error) return; // aún no existe la columna (falta ultimas-partidas.sql)
+      for (const { match_id } of data.filter((r) => r.duration == null)) {
+        if (timeLeft() < 5000 || riotRoom() < 20) return;
+        const m = await getMatch(match_id, { fast });
+        await sb.from('matches').update({ duration: Math.round(m?.info?.gameDuration) || 0 }).eq('match_id', match_id);
+      }
+    }
+  } catch (e) { console.error('fillDurations', e?.message || e); }
+}
+
 // Descarga y guarda las partidas de la cola. Devuelve cuántas se procesaron y cuántas cuentan en la web (sin ARAM ni remakes).
 async function processQueue(sb, queue, { trackedSet, r5, timeLeft, fast, touched }) {
   let processed = 0, newGames = 0;
@@ -285,7 +311,7 @@ async function processQueue(sb, queue, { trackedSet, r5, timeLeft, fast, touched
     if (m?.info && (ALLOWED_QUEUES.includes(m.info.queueId) || isR5)) {
       const info = m.info;
       const remake = info.gameDuration < 300;
-      const { error: e1 } = await sb.from('matches').upsert({ match_id, queue_id: info.queueId, game_start: info.gameStartTimestamp });
+      const { error: e1 } = await saveMatch(sb, match_id, info);
       if (e1) throw new Error(`Guardando partida ${match_id}: ${e1.message}`);
       if (!remake) {
         const rows = info.participants
@@ -314,7 +340,7 @@ async function processQueue(sb, queue, { trackedSet, r5, timeLeft, fast, touched
     }
     else if (m?.info) {
       // Modo que la web no usa: se apunta como vista (sin guardar jugadores) para no volver a descargarla en futuros repasos
-      await sb.from('matches').upsert({ match_id, queue_id: m.info.queueId, game_start: m.info.gameStartTimestamp });
+      await saveMatch(sb, match_id, m.info);
     }
     await sb.from('match_queue').delete().eq('match_id', match_id);
     processed++;
