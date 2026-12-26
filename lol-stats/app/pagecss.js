@@ -606,6 +606,7 @@ input:focus,select:focus{border-color:var(--neon-c);box-shadow:0 0 0 3px rgba(10
 .adm-head{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--goldline)}
 .adm-tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--goldline)}
 .adm-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 16px;color:var(--muted)}
+.adm-tabs button:last-child{border-right:1px solid var(--goldline)}
 .adm-tabs button:hover{color:var(--gold-hi);background:rgba(200,155,60,.06)}
 .adm-tabs button.on{background:none;color:var(--gold-hi);border-bottom-color:var(--gold);box-shadow:none}
 .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
@@ -847,7 +848,9 @@ button{transition:background .2s var(--ease),border-color .2s var(--ease),color 
 .mastery h3{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;min-width:0}
 .mastery h3>*{flex-shrink:0}
 .mastery h3 .acc{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* Miembros inactivos (panel de administración) */
+/* Miembros ocultos e inactivos (panel de administración) */
+.adm-row.is-hid{background:rgba(232,64,87,.07)}
+.adm-row.is-hid>span:first-child{color:var(--muted)}
 .adm-tags em.hid{color:var(--loss);border-color:rgba(232,64,87,.45)}
 .adm-idle .row{align-items:center;gap:10px;margin:4px 0 10px}
 .adm-idle h5{margin:14px 0 6px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
@@ -858,6 +861,8 @@ button{transition:background .2s var(--ease),border-color .2s var(--ease),color 
 .adm-mgrid .adm-accs .adm-row{padding:7px 14px;gap:8px}
 .adm-mgrid .adm-accs .adm-row>span:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .adm-mgrid .adm-accs .adm-row small{display:inline;font-size:.8rem}
+.adm-mgrid .adm-accs .adm-tags{align-items:center;margin-left:auto;justify-content:flex-end}
+.adm-mgrid .adm-accs .adm-tags button{min-width:92px}
 .adm-mgrid .adm-accs{grid-area:accs;align-self:stretch}
 @media (max-width:860px){.adm-grid.adm-mgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"code" "idle" "accs";grid-template-rows:auto}}
 `;

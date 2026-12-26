@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db, fetchAll } from '@/lib/supabase';
 import { WEB_QUEUES, R5_QUEUE, eloValue } from '@/lib/queues';
-import { canSeeData } from '@/lib/session';
+import { canSeeData, HIDDEN_MSG } from '@/lib/session';
 import { isAdmin } from '@/lib/auth';
 import { buildSeries, valueAt, lpTotal, toMs, hiddenIds } from '@/lib/social';
 import { buildRecords, buildGoals, monthlyLp } from '@/lib/teamstats';
@@ -171,7 +171,7 @@ async function compute(req) {
   const sb = db();
   // Solo miembros con sesión (o el administrador) pueden ver los datos
   const gate = await canSeeData(req, sb);
-  if (!gate.ok) return NextResponse.json({ error: gate.reason === 'maintenance' ? 'La web está en mantenimiento.' : 'Web privada: inicia sesión como miembro.', locked: true, reason: gate.reason }, { status: 401 });
+  if (!gate.ok) return NextResponse.json({ error: gate.reason === 'hidden' ? HIDDEN_MSG : gate.reason === 'maintenance' ? 'La web está en mantenimiento.' : 'Web privada: inicia sesión como miembro.', locked: true, reason: gate.reason }, { status: 401 });
   const gid = Number(new URL(req.url).searchParams.get('group')) || null;
 
   // Caché corta en memoria: se reutiliza mientras no haya datos nuevos (cambia la última actualización
@@ -192,7 +192,7 @@ async function compute(req) {
   const group = groups.find((g) => g.id === gid) || groups[0];
 
   const { data: links } = await sb.from('group_players').select('player_id').eq('group_id', group.id);
-  // Los miembros ocultos por inactividad (y sus secundarias) no entran en ningún top ni clasificación; sus partidas siguen guardadas
+  // Los miembros ocultos (y sus secundarias) no entran en ningún top ni clasificación; sus partidas siguen guardadas
   const ids = (links || []).map((l) => l.player_id).filter((id) => !hidden.has(Number(id)));
   const COLS = 'id,game_name,tag_line,puuid,ranks,updated_at,mastery,parent_id';
   // Cuentas principales y secundarias (jugadores cuyo parent_id apunta a una principal del grupo), a la vez

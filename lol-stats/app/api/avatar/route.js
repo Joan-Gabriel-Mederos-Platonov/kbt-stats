@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer';
 import { db } from '@/lib/supabase';
 import { canSeeData } from '@/lib/session';
 import { readPhoto } from '@/lib/photos';
+import { hiddenIds } from '@/lib/social';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ export async function GET(req) {
     const sb = db();
     const gate = await canSeeData(req, sb);
     if (!gate.ok) return new NextResponse('Solo para miembros.', { status: 401 });
+    if ((await hiddenIds(sb)).has(id)) return new NextResponse('Sin foto.', { status: 404 });
     if (q.get('s')) {
       const { data } = await sb.from('member_auth').select('avatar').eq('player_id', id).maybeSingle();
       const m = SMALL.exec(data?.avatar || '');

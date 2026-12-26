@@ -31,14 +31,22 @@ export const readToken = (tok) => {
 };
 export const cookieOpts = (maxAge) => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge });
 
+export const HIDDEN_MSG = 'Tu cuenta está temporalmente desactivada. Habla con administración para reactivarla.';
+
 export async function getSession(req, sb) {
+  const s = await readSession(req, sb);
+  return s?.hidden ? null : s;
+}
+// Como getSession, pero si la sesión es buena y el miembro está oculto devuelve { pid, hidden: true } para poder explicárselo.
+// Mientras siga oculto no puede ver nada; al reactivarlo, la misma sesión vuelve a valer.
+export async function readSession(req, sb) {
   // La web usa la cookie; la app de escritorio manda el mismo token en la cabecera x-kbt-token
   const p = readToken(req.cookies.get(COOKIE)?.value || req.headers.get('x-kbt-token'));
   if (!p) return null;
   let { data: row, error } = await sb.from('member_auth').select('player_id, pw_hash, last_seen, hidden_at').eq('player_id', p.pid).maybeSingle();
   if (error) ({ data: row } = await sb.from('member_auth').select('player_id, pw_hash').eq('player_id', p.pid).maybeSingle()); // sin miembros-ocultos.sql
   if (!row?.pw_hash || String(row.pw_hash).slice(0, 12) !== p.h) return null;
-  if (row.hidden_at) return null; // oculto por inactividad: su sesión deja de valer hasta que el administrador lo reactive
+  if (row.hidden_at) return { pid: p.pid, hidden: true };
   // Última visita: se guarda como mucho una vez cada 6 h, para no escribir en la base de datos en cada petición
   if (!error && (Number(row.last_seen) || 0) < Date.now() / 1000 - SEEN_EVERY) await touchSeen(sb, p.pid);
   return p;
@@ -63,7 +71,8 @@ export async function canSeeData(req, sb) {
   if (g.blocked) return { ok: false, reason: 'blocked', flags };
   if (isAdmin(req)) return { ok: true, flags, admin: true };
   if (flags.maintenance) return { ok: false, reason: 'maintenance', flags };
+  const s = await readSession(req, sb).catch(() => null);
+  if (s?.hidden) return { ok: false, reason: 'hidden', flags }; // también con los datos abiertos al público
   if (!flags.membersOnly) return { ok: true, flags };
-  const s = await getSession(req, sb).catch(() => null);
   return s ? { ok: true, flags, session: s } : { ok: false, reason: 'members_only', flags };
 }

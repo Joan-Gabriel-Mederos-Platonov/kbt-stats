@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { canSeeData } from '@/lib/session';
 import { readLive, checkLive } from '@/lib/live';
+import { withoutHiddenLive } from '@/lib/social';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -17,8 +18,8 @@ export async function GET(req) {
     const gate = await canSeeData(req, sb);
     if (!gate.ok) return NextResponse.json({ at: Date.now(), live: {}, locked: true }, { status: 401 });
     const v = await readLive(sb);
-    if (v && Date.now() - v.at < TTL_MS) return NextResponse.json(v);
-    return NextResponse.json(await checkLive(sb, { deadline: Date.now() + 40_000 }));
+    const out = v && Date.now() - v.at < TTL_MS ? v : await checkLive(sb, { deadline: Date.now() + 40_000 });
+    return NextResponse.json({ ...out, live: await withoutHiddenLive(sb, out.live) });
   } catch (e) {
     return NextResponse.json({ at: Date.now(), live: {}, error: String(e?.message || e) });
   }

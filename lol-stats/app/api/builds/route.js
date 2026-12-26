@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db, fetchAll } from '@/lib/supabase';
 import { R5_QUEUE } from '@/lib/queues';
-import { canSeeData } from '@/lib/session';
+import { canSeeData, HIDDEN_MSG } from '@/lib/session';
+import { hiddenIds } from '@/lib/social';
 import { unpackBuild, loadStatic, champDetail, SHARDS } from '@/lib/builds';
 
 export const dynamic = 'force-dynamic';
@@ -14,11 +15,12 @@ const RANKED = [420, 440];
 
 async function loadRows(sb) {
   // Caché en memoria: mientras no haya partidas nuevas (o 10 min como mucho) no se vuelve a leer la base de datos
-  const [{ data: lr }, { count: pending }] = await Promise.all([
+  const [{ data: lr }, { count: pending }, hidden] = await Promise.all([
     sb.from('meta').select('value').eq('key', 'last_refresh').maybeSingle(),
     sb.from('match_queue').select('*', { count: 'exact', head: true }),
+    hiddenIds(sb),
   ]);
-  const sig = `${lr?.value}|${pending || 0}`;
+  const sig = `${lr?.value}|${pending || 0}|${[...hidden].sort().join(',')}`; // ocultar o reactivar a alguien renueva la caché
   const c = (globalThis.__KBT_BUILDS ||= {});
   if (c.sig === sig && Date.now() - c.t < 600000) return c.data;
 
@@ -26,10 +28,11 @@ async function loadRows(sb) {
   try { const { data: m } = await sb.from('meta').select('value').eq('key', 'r5_queue').maybeSingle(); r5ids = String(m?.value || '').split(',').map(Number).filter(Boolean); } catch {}
   const since = new Date(process.env.SEASON_START || '2026-01-08').getTime();
   const queues = [...RANKED, ...r5ids];
-  const { data: players } = await sb.from('players').select('id,game_name,tag_line,puuid,parent_id');
+  const { data: all } = await sb.from('players').select('id,game_name,tag_line,puuid,parent_id');
+  const players = (all || []).filter((p) => !hidden.has(Number(p.parent_id || p.id))); // los miembros ocultos (y sus secundarias) no cuentan
   const byPuuid = {};
-  for (const p of players || []) if (p.puuid) byPuuid[p.puuid] = p.parent_id || p.id; // la cuenta secundaria cuenta como su principal
-  const names = Object.fromEntries((players || []).filter((p) => !p.parent_id).map((p) => [p.id, p.game_name]));
+  for (const p of players) if (p.puuid) byPuuid[p.puuid] = p.parent_id || p.id; // la cuenta secundaria cuenta como su principal
+  const names = Object.fromEntries(players.filter((p) => !p.parent_id).map((p) => [p.id, p.game_name]));
 
   const raw = await fetchAll(() => sb.from('participants').select('match_id,puuid,champion,win,queue_id,build').in('queue_id', queues).gte('game_start', since).not('build', 'is', null).neq('build', '').order('match_id').order('puuid'));
   const { count: missing } = await sb.from('participants').select('*', { count: 'exact', head: true }).in('queue_id', queues).gte('game_start', since).is('build', null);
@@ -50,7 +53,7 @@ async function loadRows(sb) {
 export async function GET(req) {
   const sb = db();
   const gate = await canSeeData(req, sb);
-  if (!gate.ok) return NextResponse.json({ error: 'Inicia sesión como miembro para ver las builds.', locked: true }, { status: 401 });
+  if (!gate.ok) return NextResponse.json({ error: gate.reason === 'hidden' ? HIDDEN_MSG : 'Inicia sesión como miembro para ver las builds.', locked: true }, { status: 401 });
   try {
     const url = new URL(req.url);
     const q = Number(url.searchParams.get('q')) || 0;

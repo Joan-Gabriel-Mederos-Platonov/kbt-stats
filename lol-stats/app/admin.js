@@ -181,7 +181,7 @@ export default function AdminPanel({ data, gid, admin, pw, maint, membersOnly, c
         </div>
       )}
 
-      {tab === 'miembros' && <MemberAdmin part="access" pw={pw} onTags={reloadTags} challenges={challenges} players={data.players} />}
+      {tab === 'miembros' && <MemberAdmin part="access" pw={pw} onTags={reloadTags} onHide={reload} challenges={challenges} players={data.players} />}
       {tab === 'salud' && <HealthTab admin={admin} pw={pw} />}
       {tab === 'avisos' && <MemberAdmin part="tools" pw={pw} onTags={reloadTags} challenges={challenges} players={data.players} />}
       </div>

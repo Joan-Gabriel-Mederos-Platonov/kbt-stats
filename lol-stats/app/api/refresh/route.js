@@ -4,7 +4,8 @@ import { getAccount, getLeagueEntries, getMatchIds, getMatchIdsByQueue, getMatch
 import { readLive, checkLive } from '@/lib/live';
 import { isCron, isAdmin } from '@/lib/auth';
 import { ALLOWED_QUEUES, WEB_QUEUES } from '@/lib/queues';
-import { canSeeData, getSession } from '@/lib/session';
+import { canSeeData, getSession, HIDDEN_MSG } from '@/lib/session';
+import { withoutHiddenLive } from '@/lib/social';
 import { adminGuard, BLOCKED_MSG } from '@/lib/guard';
 import { packBuild, allBuildRows } from '@/lib/builds';
 import { skillsFromTimeline } from '@/lib/skills';
@@ -78,6 +79,7 @@ async function runInner(req, ctx) {
   if (!privileged) {
     const gate = await canSeeData(req, sb);
     if (gate.reason === 'maintenance') return NextResponse.json({ error: 'La web está en mantenimiento.' }, { status: 503 });
+    if (gate.reason === 'hidden') return NextResponse.json({ error: HIDDEN_MSG }, { status: 401 });
     const s = await getSession(req, sb).catch(() => null);
     if (!s) return NextResponse.json({ error: 'Inicia sesión como miembro para buscar partidas nuevas.' }, { status: 401 });
   }
@@ -97,7 +99,7 @@ async function runInner(req, ctx) {
     const mv = Object.fromEntries((mm || []).map((r) => [r.key, Number(r.value)]));
     if (mv.last_manual && Date.now() - mv.last_manual < MANUAL_COOLDOWN_MS) {
       const lv = await readLive(sb);
-      return NextResponse.json({ skipped: true, upToDate: true, pending: 0, checkedAt: mv.last_manual, nextAuto: nextAutoOf(mv.last_cron), live: lv?.live || null });
+      return NextResponse.json({ skipped: true, upToDate: true, pending: 0, checkedAt: mv.last_manual, nextAuto: nextAutoOf(mv.last_cron), live: (await withoutHiddenLive(sb, lv?.live)) || null });
     }
   }
   await sb.from('meta').upsert({ key: 'refresh_lock', value: String(Date.now()) });
@@ -219,7 +221,7 @@ async function runInner(req, ctx) {
   await sb.from('meta').delete().eq('key', 'refresh_error'); // ejecución sin fallos: se borra el último error
   let nextAuto = null;
   if (manual) { const { data: lc } = await sb.from('meta').select('value').eq('key', 'last_cron').maybeSingle(); nextAuto = nextAutoOf(Number(lc?.value)); }
-  return NextResponse.json({ processed, newGames, pending: pending || 0, backfilled, log, checkedAt: now, nextAuto, live: liveOut?.live || null });
+  return NextResponse.json({ processed, newGames, pending: pending || 0, backfilled, log, checkedAt: now, nextAuto, live: (await withoutHiddenLive(sb, liveOut?.live)) || null });
 }
 
 // Próxima pasada del cron (cron-job.org cada CRON_EVERY_MIN minutos, 30 por defecto)
