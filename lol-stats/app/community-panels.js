@@ -222,7 +222,7 @@ export function MemberModal({ me, tags, prof, champs, players, myFavs, ver, star
 }
 
 /* ---------- Panel del administrador ---------- */
-export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }) {
+export function MemberAdmin({ pw, onTags, onHide, challenges, players, part = 'access' }) {
   const [list, setList] = useState([]);
   const [sel, setSel] = useState('');
   const [msg, setMsg] = useState('');
@@ -240,6 +240,7 @@ export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }
   const [ready, setReady] = useState(true);
   const [days, setDays] = useState(30);
   const [hmsg, setHmsg] = useState('');
+  const [hbusy, setHbusy] = useState(0); // miembro que se está ocultando o reactivando
   const load = async () => { const d = await call({ action: 'admin_status' }); if (d) { setList(d.members); setReady(d.hiddenReady !== false); } };
   useEffect(() => {
     if (part !== 'access') return;
@@ -253,10 +254,14 @@ export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }
   const inactive = list.filter((m) => !m.hidden && (m.lastSeen ? since(m) >= days : !m.hasPw)).sort((a, b) => (a.lastSeen || 0) - (b.lastSeen || 0));
   const hiddenList = list.filter((m) => m.hidden);
   const setHide = async (m, hide) => {
-    if (hide && !confirm(`¿Ocultar a ${nick(m.name)}? Dejará de salir en los tops y no podrá entrar hasta que lo reactives. Sus partidas no se borran.`)) return;
-    setHmsg('');
-    if (await call({ action: 'admin_hide', player_id: m.id, hide })) { setHmsg(hide ? `${nick(m.name)} está oculto.` : `${nick(m.name)} vuelve a estar activo y ya puede entrar.`); load(); onTags?.(); }
+    if (hide && !confirm(`¿Ocultar a ${nick(m.name)}? Dejará de salir en toda la web y en los avisos de Discord, y no podrá entrar hasta que lo reactives. Sus partidas se siguen guardando.`)) return;
+    setHmsg(''); setHbusy(m.id);
+    const r = await memberApi({ action: 'admin_hide', player_id: m.id, hide }, pw);
+    if (r.ok) { await load(); onTags?.(); onHide?.(); }
+    setHmsg(!r.ok ? r.error : hide ? `${nick(m.name)} está oculto.` : `${nick(m.name)} vuelve a estar activo y ya puede entrar.`);
+    setHbusy(0);
   };
+  const hideBtn = (m) => <button type="button" className={m.hidden ? '' : 'adm-danger'} disabled={!ready || !!hbusy} aria-label={`${m.hidden ? 'Reactivar' : 'Ocultar'} a ${nick(m.name)}`} onClick={() => setHide(m, !m.hidden)}>{m.hidden ? 'Reactivar' : 'Ocultar'}</button>;
   const who = list.find((m) => String(m.id) === String(sel));
   const open = challenges?.open || [];
 
@@ -342,11 +347,14 @@ export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }
       </section>
       <section className="adm-card adm-accs">
         <h4>Estado de las cuentas</h4>
+        <p className="dim adm-help">Con «Ocultar», un miembro deja de salir en toda la web y en los avisos de Discord y no puede iniciar sesión, aunque esté activo. Sus partidas se siguen guardando.</p>
+        {!ready && <p className="adm-msg">Falta ejecutar <b>miembros-ocultos.sql</b> en Supabase (SQL Editor) para poder ocultar miembros.</p>}
+        {hmsg && <p className="adm-msg" role="status">{hmsg}</p>}
         <div className="adm-list">
           {list.map((m) => (
-            <div className="adm-row" key={m.id}>
+            <div className={`adm-row ${m.hidden ? 'is-hid' : ''}`} key={m.id}>
               <span>{nick(m.name)}<small className="dim">{seenLabel(m)}</small></span>
-              <span className="adm-tags"><em className={m.hasPw ? 'ok' : ''}>{m.hasPw ? 'Con contraseña' : 'Sin contraseña'}</em>{m.hasTag && <em>Etiqueta</em>}{m.hidden && <em className="hid">Oculto</em>}</span>
+              <span className="adm-tags"><em className={m.hasPw ? 'ok' : ''}>{m.hasPw ? 'Con contraseña' : 'Sin contraseña'}</em>{m.hasTag && <em>Etiqueta</em>}{m.hidden && <em className="hid">Oculto</em>}{hideBtn(m)}</span>
             </div>
           ))}
           {!list.length && <p className="dim adm-help">Cargando…</p>}
@@ -354,8 +362,7 @@ export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }
       </section>
       <section className="adm-card adm-idle">
         <h4>Miembros inactivos</h4>
-        <p className="dim adm-help">Quien no entra a la web en un tiempo aparece aquí. Si lo ocultas, deja de salir en los tops, clasificaciones, votos y avisos de Discord, pero sus partidas se siguen guardando. No podrá iniciar sesión hasta que lo reactives.</p>
-        {!ready && <p className="adm-msg">Falta ejecutar <b>miembros-ocultos.sql</b> en Supabase (SQL Editor) para usar esta sección.</p>}
+        <p className="dim adm-help">Quien no entra a la web en un tiempo aparece aquí, por si quieres ocultarlo. Los ocultos salen debajo, vengan de esta lista o de «Estado de las cuentas».</p>
         <div className="row">
           <label className="dim" htmlFor="idle-days">Inactivo tras</label>
           <select id="idle-days" value={days} onChange={(e) => { const v = Number(e.target.value); setDays(v); try { localStorage.setItem('kbt_inactive_days', String(v)); } catch {} }}>
@@ -366,7 +373,7 @@ export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }
           {inactive.map((m) => (
             <div className="adm-row" key={m.id}>
               <span>{nick(m.name)}<small className="dim">{seenLabel(m)}</small></span>
-              <button type="button" className="adm-danger" disabled={!ready} onClick={() => setHide(m, true)}>Ocultar</button>
+              {hideBtn(m)}
             </div>
           ))}
           {list.length > 0 && !inactive.length && <p className="dim adm-help">Nadie lleva {days} días sin entrar.</p>}
@@ -377,12 +384,11 @@ export function MemberAdmin({ pw, onTags, challenges, players, part = 'access' }
             {hiddenList.map((m) => (
               <div className="adm-row" key={m.id}>
                 <span>{nick(m.name)}<small className="dim">Oculto desde el {new Date(m.hidden * 1000).toLocaleDateString('es-ES')} · última visita: {seenLabel(m).toLowerCase()}</small></span>
-                <button type="button" onClick={() => setHide(m, false)}>Reactivar</button>
+                {hideBtn(m)}
               </div>
             ))}
           </div>
         </>}
-        {hmsg && <p className="adm-msg" role="status">{hmsg}</p>}
       </section>
     </div>
   );

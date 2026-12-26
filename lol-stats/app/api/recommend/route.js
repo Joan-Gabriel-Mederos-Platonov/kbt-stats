@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { canSeeData } from '@/lib/session';
+import { canSeeData, HIDDEN_MSG } from '@/lib/session';
 import { loadStatic } from '@/lib/builds';
 import { recommend, recDict, similarChamps, ROLES } from '@/lib/recommend';
 
@@ -88,6 +88,8 @@ export async function GET(req) {
     // Mantenimiento o bloqueo no son una sesión caducada: la app de escritorio no debe cerrar la sesión por ellos
     if (gate.reason === 'maintenance') return NextResponse.json({ error: 'La web está en mantenimiento. Vuelve a intentarlo cuando se quite.', maintenance: true }, { status: 503 });
     if (gate.reason === 'blocked') return NextResponse.json({ error: 'Demasiados intentos. Espera unos minutos.' }, { status: 429 });
+    // Miembro oculto: 403 y no 401, para que la app enseñe el motivo en vez de «tu sesión caducó»
+    if (gate.reason === 'hidden') return NextResponse.json({ error: HIDDEN_MSG, disabled: true }, { status: 403 });
     return NextResponse.json({ error: 'Inicia sesión como miembro para usar el recomendador.', locked: true }, { status: 401 });
   }
   try {

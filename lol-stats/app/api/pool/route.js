@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { canSeeData } from '@/lib/session';
+import { canSeeData, HIDDEN_MSG } from '@/lib/session';
+import { hiddenIds } from '@/lib/social';
 import { loadStatic } from '@/lib/builds';
 import { ROLES } from '@/lib/recommend';
 import { rankPool, champNames } from '@/lib/pool';
@@ -85,6 +86,8 @@ export async function POST(req) {
     // Mantenimiento o bloqueo no son una sesión caducada: la app de escritorio no debe cerrar la sesión por ellos
     if (gate.reason === 'maintenance') return NextResponse.json({ error: 'La web está en mantenimiento. Vuelve a intentarlo cuando se quite.', maintenance: true }, { status: 503 });
     if (gate.reason === 'blocked') return NextResponse.json({ error: 'Demasiados intentos. Espera unos minutos.' }, { status: 429 });
+    // Miembro oculto: 403 y no 401, para que la app enseñe el motivo en vez de «tu sesión caducó»
+    if (gate.reason === 'hidden') return NextResponse.json({ error: HIDDEN_MSG, disabled: true }, { status: 403 });
     return NextResponse.json({ error: 'Inicia sesión como miembro.', locked: true }, { status: 401 });
   }
   try {
@@ -162,20 +165,23 @@ export async function GET(req) {
   if (!gate.ok) {
     if (gate.reason === 'maintenance') return NextResponse.json({ error: 'La web está en mantenimiento.', maintenance: true }, { status: 503 });
     if (gate.reason === 'blocked') return NextResponse.json({ error: 'Demasiados intentos. Espera unos minutos.' }, { status: 429 });
+    // Miembro oculto: 403 y no 401, para que la app enseñe el motivo en vez de «tu sesión caducó»
+    if (gate.reason === 'hidden') return NextResponse.json({ error: HIDDEN_MSG, disabled: true }, { status: 403 });
     return NextResponse.json({ error: 'Inicia sesión como miembro.', locked: true }, { status: 401 });
   }
   const sp = new URL(req.url).searchParams;
   const asked = sp.get('me') || '';
   const name = sp.get('name') || '', tag = sp.get('tag') || '';
   if (!/^[\w-]{20,100}$/.test(asked) && !(name && tag)) return NextResponse.json({ ok: false, error: 'Falta el jugador.' }, { status: 400 });
-  const ck = `${asked}|${name.toLowerCase()}#${tag.toLowerCase()}`;
+  const hidden = await hiddenIds(sb); // los miembros ocultos no tienen resumen ni cuentan en el puesto
+  const ck = `${[...hidden].sort().join(',')}|${asked}|${name.toLowerCase()}#${tag.toLowerCase()}`;
   const c = (globalThis.__KBT_ME ||= new Map());
   const hit = c.get(ck);
   if (hit && Date.now() - hit.t < (hit.body.member ? 300_000 : 60_000)) return NextResponse.json(hit.body);
   try {
     const since = new Date(process.env.SEASON_START || '2026-01-08').getTime();
     const pl = await findPlayer(sb, /^[\w-]{20,100}$/.test(asked) ? asked : '', name, tag);
-    if (!pl) {
+    if (!pl || hidden.has(Number(pl.parent_id || pl.id))) {
       const body = { ok: true, member: false };
       c.set(ck, { t: Date.now(), body });
       return NextResponse.json(body);
@@ -212,7 +218,7 @@ export async function GET(req) {
       const gid = groups?.[0]?.id;
       if (gid) {
         const { data: links } = await sb.from('group_players').select('player_id').eq('group_id', gid);
-        const ids = (links || []).map((l) => l.player_id);
+        const ids = (links || []).map((l) => l.player_id).filter((id) => !hidden.has(Number(id)));
         const { data: mates } = ids.length ? await sb.from('players').select('id,ranks').in('id', ids) : { data: [] };
         const solo = (p) => eloValue((Array.isArray(p.ranks) ? p.ranks : []).find((e) => e.queueType === 'RANKED_SOLO_5x5'));
         const mine = (mates || []).find((p) => p.id === pl.id);

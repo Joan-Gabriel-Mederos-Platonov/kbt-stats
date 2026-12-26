@@ -55,16 +55,26 @@ export function pickMains(players) {
   }
   return best;
 }
-// ---------- Miembros ocultos por inactividad ----------
-// El administrador puede ocultar a un miembro (member_auth.hidden_at). Sus partidas siguen guardadas,
-// pero no sale en tops, clasificaciones, votos ni avisos, y no puede iniciar sesión hasta que lo reactive.
+// ---------- Miembros ocultos ----------
+// El administrador puede ocultar a cualquier miembro (member_auth.hidden_at). Sus partidas se siguen descargando y guardando,
+// pero no sale en ninguna sección ni aviso, y no puede entrar hasta que lo reactive.
 export const INACTIVE_DAYS = 30; // días sin entrar para aparecer en la lista de inactivos (el panel deja elegir otro)
+let lastHidden = new Set(); // si la consulta falla un momento, vale la última lista buena (que no reaparezca nadie en la web ni en Discord)
 export async function hiddenIds(sb) {
   try {
     const { data, error } = await sb.from('member_auth').select('player_id').not('hidden_at', 'is', null);
-    if (error) return new Set(); // sin miembros-ocultos.sql: nadie está oculto
-    return new Set((data || []).map((r) => Number(r.player_id)));
-  } catch { return new Set(); }
+    if (error) return lastHidden; // sin miembros-ocultos.sql: nadie está oculto
+    lastHidden = new Set((data || []).map((r) => Number(r.player_id)));
+  } catch {}
+  return lastHidden;
+}
+// Quita a los ocultos (y sus cuentas secundarias) de «quién está en partida» ({ id de cuenta: datos })
+export async function withoutHiddenLive(sb, live) {
+  const hidden = await hiddenIds(sb);
+  if (!live || !hidden.size) return live;
+  const { data: alts } = await sb.from('players').select('id').in('parent_id', [...hidden]);
+  const off = new Set([...hidden, ...(alts || []).map((p) => Number(p.id))]);
+  return Object.fromEntries(Object.entries(live).filter(([id]) => !off.has(Number(id))));
 }
 export const withoutHidden = (mains, hidden) => (hidden?.size ? Object.fromEntries(Object.entries(mains).filter(([, m]) => !hidden.has(Number(m.id)))) : mains);
 export async function visibleMains(sb, players) { return withoutHidden(pickMains(players), await hiddenIds(sb)); }
@@ -212,6 +222,8 @@ export const predClose = (key) => weekStart(key) + 2 * DAY; // se puede predecir
 // ---------- Todo lo que necesita la web ----------
 export async function communityData(sb, s, rows, allPlayers, mains) {
   const mids = Object.values(mains).map((m) => m.id);
+  // Miembros ocultos: los que faltan en mains. Tampoco salen en perfiles, votos, predicciones ni retos (ni en el resumen de Discord)
+  const off = new Set(Object.values(pickMains(allPlayers)).map((m) => Number(m.id)).filter((id) => !mids.includes(id)));
   const nowSec = Math.floor(Date.now() / 1000), nowMs = Date.now();
   const acc = accountsOf(allPlayers, mains);
   const S = buildSeries(await loadHistory(sb), acc);
@@ -222,6 +234,7 @@ export async function communityData(sb, s, rows, allPlayers, mains) {
   const profiles = {}, lfg = [];
   let myFavs = [];
   for (const r of rows) {
+    if (off.has(Number(r.player_id))) continue;
     const o = {};
     if (r.bio) o.b = r.bio;
     if (r.fav_champ) o.c = r.fav_champ;
@@ -256,7 +269,7 @@ export async function communityData(sb, s, rows, allPlayers, mains) {
   if (vr.error) votes.ok = false;
   const byWeek = {};
   for (const v of vr.data || []) {
-    if (!VOTE_CATS.includes(v.category)) continue;
+    if (!VOTE_CATS.includes(v.category) || off.has(Number(v.target_id))) continue;
     if (v.week === cur) { votes.counts[v.category][v.target_id] = (votes.counts[v.category][v.target_id] || 0) + 1; if (s && v.voter_id === s.pid) votes.mine[v.category] = v.target_id; }
     else ((byWeek[v.week] ||= {})[v.category] ||= {})[v.target_id] = ((byWeek[v.week][v.category] || {})[v.target_id] || 0) + 1;
   }
@@ -284,6 +297,7 @@ export async function communityData(sb, s, rows, allPlayers, mains) {
     for (const p of pr.data || []) {
       if (!PRED_CATS.includes(p.category)) continue;
       if (p.week === cur) {
+        if (off.has(Number(p.pick_id))) continue;
         if (s && p.voter_id === s.pid) preds.mine[p.category] = p.pick_id;
         if (!preds.open) preds.counts[p.category][p.pick_id] = (preds.counts[p.category][p.pick_id] || 0) + 1;
       } else if (weekStart(p.week) + 7 * DAY <= nowMs) {
@@ -303,7 +317,7 @@ export async function communityData(sb, s, rows, allPlayers, mains) {
   const cr = await sb.from('challenges').select('*').order('id', { ascending: false }).limit(200);
   if (cr.error) challenges.ok = false;
   else {
-    const list = cr.data || [];
+    const list = (cr.data || []).map((c) => ({ ...c, eligible: (c.eligible || []).filter((id) => !off.has(Number(id))) }));
     await resolveOpen(sb, list.filter((c) => c.status === 'open'), S, allPlayers);
     let pk = await sb.from('challenge_picks').select('challenge_id, voter_id, pick_id, stake').in('challenge_id', list.map((c) => c.id));
     if (pk.error) pk = await sb.from('challenge_picks').select('challenge_id, voter_id, pick_id').in('challenge_id', list.map((c) => c.id));
@@ -321,7 +335,7 @@ export async function communityData(sb, s, rows, allPlayers, mains) {
         challenges.open.push(item);
         for (const p of ps) locked[p.voter_id] = (locked[p.voter_id] || 0) + p.stake;
       } else {
-        challenges.done.push(item);
+        if (!off.has(Number(c.winner_id))) challenges.done.push(item); // las apuestas de los demás sí siguen contando
         (challenges.score[c.winner_id] ||= { w: 0, h: 0 }).w++;
         for (const p of ps) if (p.pick_id === c.winner_id) (challenges.score[p.voter_id] ||= { w: 0, h: 0 }).h++;
         const pot = ps.reduce((a, p) => a + p.stake, 0);
@@ -337,6 +351,7 @@ export async function communityData(sb, s, rows, allPlayers, mains) {
       challenges.bank[mid] = { bal, locked: locked[mid] || 0, avail: bal - (locked[mid] || 0), net: Math.round((net[mid] || 0) + PRED_PTS * (weekHits[mid] || 0)) };
     }
   }
+  for (const id of off) { delete challenges.score[id]; delete preds.score[id]; }
   return { profiles, lfg, votes, challenges, preds, stats, hof, myFavs };
 }
 

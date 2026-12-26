@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { queueName, eloValue, R5_QUEUE, QUEUE_ORDER } from '@/lib/queues';
 import { TIER_COLOR, APEX, nick, pct, entry, tierName, iconUrl, hide, Emblem, Avatar, setAvatars, setTiers, avatarOf, avatarSrc, avatarBig, ago, kdaOf, short, Wr, heatStyle, streakCls, isFresh } from './ui';
-import { LfgBar, ProfileLine, GoalBar, PTag, MaintenanceScreen } from './community';
+import { LfgBar, ProfileLine, GoalBar, PTag, MaintenanceScreen, memberApi } from './community';
 import { COMMUNITY_CSS } from './community-css';
 import { Distance, lpTotal, WeekRecap, TeamChamps, FormDots, LiveBadge, LiveBanner, LastGames, Awards, LpChart, RolesGrid, Partners } from './extras';
 import { PAGE_CSS } from './pagecss';
@@ -286,6 +286,9 @@ export default function Home() {
     setBusy(false);
   }
 
+  // Si a un miembro oculto lo reactivan con la web abierta, se vuelven a pedir los datos sin que tenga que recargar
+  useEffect(() => { if (statsLocked && comm.me) load(gidRef.current); }, [comm.me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Al cargar la página se buscan partidas nuevas una vez, en segundo plano, en cuanto se sabe que hay sesión
   // (sin sesión el servidor no gasta cuota de Riot). Mientras tanto ya se ve lo guardado.
   const canSync = !!data && (!!comm.me || adminOk);
@@ -461,7 +464,7 @@ export default function Home() {
       <style>{PAGE_CSS}</style>
       <style>{HEXTECH_CSS}</style>
       <Rift />
-      <MaintenanceScreen kind="members" pw={pw} setPw={setPw} onLogin={login} onMember={() => setMemberOpen(true)} msg={msg} />
+      <MaintenanceScreen kind={comm.disabled ? 'disabled' : 'members'} notice={comm.disabled} onLogout={async () => { await memberApi({ action: 'logout' }); await refreshAll(true); }} pw={pw} setPw={setPw} onLogin={login} onMember={() => setMemberOpen(true)} msg={msg} />
       {memberOpen && <Lazy h={0}><MemberModal me={null} tags={{}} champs={[]} players={[]} onClose={() => setMemberOpen(false)} onChange={refreshAll} /></Lazy>}
     </>
   );

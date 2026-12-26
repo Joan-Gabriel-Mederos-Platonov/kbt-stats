@@ -72,15 +72,16 @@ export function GoalBar({ goal, cur }) {
 }
 
 /* ---------- Ventana de miembro ---------- */
-export function MaintenanceScreen({ kind = 'maintenance', pw, setPw, onLogin, onMember, msg }) {
-  const priv = kind === 'members';
+export function MaintenanceScreen({ kind = 'maintenance', pw, setPw, onLogin, onMember, onLogout, notice, msg }) {
+  const priv = kind === 'members', off = kind === 'disabled';
   return (
     <main className="mnt">
       <div className="mnt-box">
         <span className="kicker">KBT Stats</span>
-        <h1>{priv ? 'Web privada' : 'Volvemos pronto'}</h1>
-        <p>{priv ? 'Esta web es solo para miembros de KBT. Inicia sesión para ver los datos.' : 'La web está en mantenimiento. Estamos preparando algo nuevo.'}</p>
+        <h1>{off ? 'Cuenta desactivada' : priv ? 'Web privada' : 'Volvemos pronto'}</h1>
+        <p role={off ? 'alert' : undefined}>{off ? notice : priv ? 'Esta web es solo para miembros de KBT. Inicia sesión para ver los datos.' : 'La web está en mantenimiento. Estamos preparando algo nuevo.'}</p>
         {priv && <button type="button" className="on mnt-main" onClick={onMember}>Acceso de miembros</button>}
+        {off && <button type="button" className="mnt-main" onClick={onLogout}>Cerrar sesión</button>}
         <details>
           <summary>Acceso del administrador</summary>
           <form className="mnt-f" onSubmit={(e) => { e.preventDefault(); onLogin(); }}>
