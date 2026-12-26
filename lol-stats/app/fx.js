@@ -34,7 +34,7 @@ export function Fx() {
     if (!hero || !main) return undefined;
     const fit = () => {
       const end = main.querySelector('.podium') || main.querySelector('.podium-cap');
-      if (end) hero.style.setProperty('--hero-h', `${Math.round(end.getBoundingClientRect().bottom + window.scrollY + 60)}px`);
+      if (end) hero.style.setProperty('--hero-h', `${Math.round(end.getBoundingClientRect().bottom + window.scrollY)}px`);
     };
     const ro = new ResizeObserver(fit); ro.observe(main);
     const io = new IntersectionObserver(([e]) => hero.classList.toggle('off', !e.isIntersecting)); io.observe(hero);

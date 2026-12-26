@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TIERS, TIER_ES, MODE_KEY } from '@/lib/queues';
 import { APEX, nick, pct, entry, tierName, Avatar, Wr, kdaOf, iconUrl, hide, ago, isFresh } from './ui';
-import { Backdrop, mvpOf } from './backdrop';
 import { Empty } from './empty';
 
 const ROLE = { TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Soporte' };
@@ -37,7 +36,6 @@ export function LastGames({ list, modeName, ver, now, sync, lastRefresh, canOpen
   return (
     <>
       <div className="lg-head">
-        <Backdrop champ={mvpOf(games[0])?.c} className="bd-lg" />
         <h2 className="sec" id="partidas">Últimas partidas · {modeName}</h2>
         <span className={`lg-sync ${st}`}>
           <i className={st === 'ok' ? 'beat' : ''} aria-hidden="true" />

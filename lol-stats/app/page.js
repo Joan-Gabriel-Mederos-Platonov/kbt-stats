@@ -705,6 +705,7 @@ export default function Home() {
       {podium.length === 0 && <div className="notice">Nadie del grupo tiene rango en {modeName} todavía.</div>}
       {podium.length > 0 && (
         <section className={`podium ${podium.length < 3 ? 'few' : ''}`} aria-label={`Podio de la clasificación ${modeName}`}>
+          {podium.length === 3 && <i className="pod-ring" aria-hidden="true" />}
           {podium.map((main) => {
             const p = acct('podio', main);
             const place = ranking.indexOf(main) + 1;
