@@ -12,7 +12,6 @@ import { Devour, Slash } from './scenes';
 import { Fx } from './fx';
 import { applyCalm, useCalm } from './prefs';
 import { Prefs, UiSound } from './uisound';
-import { Backdrop } from './backdrop';
 import { Defer, Lazy, part } from './lazy';
 import { Empty } from './empty';
 import { useDialog } from './a11y';
@@ -706,7 +705,6 @@ export default function Home() {
       {podium.length === 0 && <div className="notice">Nadie del grupo tiene rango en {modeName} todavía.</div>}
       {podium.length > 0 && (
         <section className={`podium ${podium.length < 3 ? 'few' : ''}`} aria-label={`Podio de la clasificación ${modeName}`}>
-          {(() => { const p = acct('podio', top[0]); return <Backdrop champ={(champsOf(p)[0] || p.champs[0])?.name} className="bd-pod" />; })()}
           {podium.map((main) => {
             const p = acct('podio', main);
             const place = ranking.indexOf(main) + 1;

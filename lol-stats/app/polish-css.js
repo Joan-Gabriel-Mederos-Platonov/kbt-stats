@@ -42,11 +42,10 @@ html[data-theme="light"][data-queue="9000"]{--q-e:#7a3fd0;--q-hi:#6a30bd;--q-g:#
 .bdrop{position:absolute;z-index:-2;overflow:hidden;pointer-events:none}
 .bdrop img{position:absolute;left:0;top:0;width:25%;height:25%;max-width:none;object-fit:cover;object-position:50% 24%;transform:scale(4);transform-origin:0 0;filter:blur(4px) saturate(1.2);opacity:0;transition:opacity 1s ease}
 .bdrop img.on{opacity:var(--bo,.34)}
-.podium>.bdrop{inset:-120px -28px -50px;--bo:.62;-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 74%,transparent),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,transparent,#000 30%,#000 74%,transparent),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
 .lg-head{position:relative;isolation:isolate}
 .lg-head>.bdrop{inset:-62px -28px -44px;--bo:.5;-webkit-mask-image:radial-gradient(60% 50% at 40% 50%,#000,rgba(0,0,0,.62) 52%,transparent);mask-image:radial-gradient(60% 50% at 40% 50%,#000,rgba(0,0,0,.62) 52%,transparent)}
 .lg-head .sec,.lg-sync{text-shadow:0 1px 10px var(--abyss)}
-@media (max-width:860px){.podium>.bdrop{inset:-90px -14px -40px}.lg-head>.bdrop{inset:-40px -14px -26px}}
+@media (max-width:860px){.lg-head>.bdrop{inset:-40px -14px -26px}}
 [data-theme="light"] .bdrop{opacity:.6}
 @starting-style{.bdrop img.on{opacity:0}}
 
