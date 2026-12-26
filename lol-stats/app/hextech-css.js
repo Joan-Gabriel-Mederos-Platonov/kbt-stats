@@ -402,9 +402,10 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
 .trail i{position:absolute;left:-4px;top:-5px;width:8px;height:11px;opacity:0;background:#8ff5ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .trail i:nth-child(3n){background:#f0dca4;width:6px;height:8px}
 [data-theme="light"] .trail i{background:#0a8f86}[data-theme="light"] .trail i:nth-child(3n){background:#b98a2c}
-/* Círculo rúnico tras el n.º 1 */
+/* Círculo rúnico tras el n.º 1. Su caja lo recorta en el borde inferior de las tarjetas: no asoma sobre «Últimas partidas» */
 .podium{position:relative;isolation:isolate}
-.podium:not(.few)::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:680px;height:680px;margin:-370px 0 0 -340px;background:var(--qg);opacity:.16;-webkit-mask:${RUNE} center/contain no-repeat;mask:${RUNE} center/contain no-repeat}
+.pod-ring{position:absolute;z-index:-1;inset:-220px 0 0;overflow:hidden;pointer-events:none}
+.pod-ring::before{content:"";position:absolute;left:50%;top:calc(50% + 80px);width:680px;height:680px;margin:-340px 0 0 -340px;background:var(--qg);opacity:.16;-webkit-mask:${RUNE} center/contain no-repeat;mask:${RUNE} center/contain no-repeat}
 /* Luz que sigue al ratón y tajo de luz en el podio, las maestrías y las cabeceras de campeón */
 .pod .sub::before,.mtile::before{content:"";position:absolute;left:-150px;top:-150px;width:300px;height:300px;opacity:0;pointer-events:none;transform:translate(var(--gx,150px),var(--gy,150px));background:radial-gradient(circle,rgba(143,245,255,.24),transparent 66%)}
 .mtile::before{z-index:1}
@@ -423,11 +424,11 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   .champ:hover img{box-shadow:0 0 14px -1px var(--cyan)}
 }
 @media (prefers-reduced-motion:no-preference){
-  .podium::before{animation:hxOrbit 90s linear infinite}
+  .pod-ring::before{animation:hxOrbit 90s linear infinite}
   @keyframes hxOrbit{to{transform:rotate(1turn)}}
   .streak.w::after{animation:hxStreak 2.8s var(--ease-out) infinite}
   @keyframes hxStreak{0%{opacity:.9;transform:none}55%,100%{opacity:0;transform:scale(1.28,1.7)}}
-  .away .podium::before,.bg-paused .podium::before,.bg-paused .streak::after{animation-play-state:paused}
+  .away .pod-ring::before,.bg-paused .pod-ring::before,.bg-paused .streak::after{animation-play-state:paused}
   @media (hover:hover) and (pointer:fine){
     .pod:hover{transform:perspective(1000px) translateY(-4px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,border-color var(--t-fast) ease}
     .mtile:hover{transform:perspective(600px) translateY(-3px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .16s ease-out,border-color var(--t-fast) ease}
@@ -451,7 +452,7 @@ tbody tr:hover{background:rgba(10,200,185,.065);box-shadow:none}
   .rf-glow{left:80%;top:40%;width:300px;height:300px;margin:-150px 0 0 -150px}
   main#top>.top{padding:18px 0 18px}
   .nav .brand{gap:9px}.nav .brand::before{width:12px;height:12px;outline-offset:2px}
-  .podium::before{display:none}
+  .pod-ring{display:none}
   .podium-cap{margin-top:28px}
   .pod .place{font-size:3rem}.pod.first .place{font-size:3.6rem}
   .rank tr{border-color:var(--edge);border-radius:var(--r);background:linear-gradient(180deg,rgba(14,32,56,.92),rgba(8,20,38,.92))}

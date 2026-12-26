@@ -37,18 +37,6 @@ html[data-theme="light"][data-queue="9000"]{--q-e:#7a3fd0;--q-hi:#6a30bd;--q-g:#
 [data-theme="light"] :is(.wrap,.card,.chartbox){background:rgba(255,253,248,.975)}
 [data-theme="light"] .lg-g{background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 13%,transparent),transparent 34%),rgba(255,253,248,.975)}
 
-/* ---------- Fondo con el campeón del momento ---------- */
-/* Se dibuja a un cuarto de tamaño y se amplía: el desenfoque cuesta muy poco */
-.bdrop{position:absolute;z-index:-2;overflow:hidden;pointer-events:none}
-.bdrop img{position:absolute;left:0;top:0;width:25%;height:25%;max-width:none;object-fit:cover;object-position:50% 24%;transform:scale(4);transform-origin:0 0;filter:blur(4px) saturate(1.2);opacity:0;transition:opacity 1s ease}
-.bdrop img.on{opacity:var(--bo,.34)}
-.lg-head{position:relative;isolation:isolate}
-.lg-head>.bdrop{inset:-62px -28px -44px;--bo:.5;-webkit-mask-image:radial-gradient(60% 50% at 40% 50%,#000,rgba(0,0,0,.62) 52%,transparent);mask-image:radial-gradient(60% 50% at 40% 50%,#000,rgba(0,0,0,.62) 52%,transparent)}
-.lg-head .sec,.lg-sync{text-shadow:0 1px 10px var(--abyss)}
-@media (max-width:860px){.lg-head>.bdrop{inset:-40px -14px -26px}}
-[data-theme="light"] .bdrop{opacity:.6}
-@starting-style{.bdrop img.on{opacity:0}}
-
 /* ---------- Rachas ---------- */
 .pod.hot,.pod.first.hot{border-color:rgba(255,158,74,.8);box-shadow:0 22px 50px -20px rgba(0,0,0,.85),0 0 30px -6px rgba(255,132,44,.5)}
 .pod.hot::before,.pod.first.hot::before{inset:0;z-index:1;border:0;border-radius:inherit;opacity:.6;box-shadow:inset 0 0 0 1px rgba(255,190,120,.6),inset 0 0 40px rgba(255,126,40,.36)}
