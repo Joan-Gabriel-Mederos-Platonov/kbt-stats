@@ -61,7 +61,7 @@ En uso por el grupo y en desarrollo activo. La versión actual de KBT Builds es 
 
 ### Web
 
-Necesita Node.js 20.9 o posterior. Crea `lol-stats/.env.local` con las variables de la tabla siguiente y ejecuta:
+Necesita Node.js 20.9 o posterior. Copia [lol-stats/.env.example](lol-stats/.env.example) como `lol-stats/.env.local`, rellena los valores y ejecuta:
 
 ```bash
 cd lol-stats

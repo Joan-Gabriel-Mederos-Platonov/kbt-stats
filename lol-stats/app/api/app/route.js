@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 // Descarga de la app de escritorio «KBT Builds» (Windows). El instalador vive en GitHub Releases (gratis).
 //   /api/app          -> redirige al instalador .exe más reciente
 //   /api/app?info=1   -> { version, url, page } (la app lo usa para avisar de versiones nuevas)
-const REPO = 'Joan-Gabriel-Mederos-Platonov/LOLAPP';
+const REPO = 'Joan-Gabriel-Mederos-Platonov/kbt-stats';
 const PAGE = `https://github.com/${REPO}/releases`;
 
 async function latest() {
