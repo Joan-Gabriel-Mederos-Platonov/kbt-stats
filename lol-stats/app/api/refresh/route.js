@@ -15,7 +15,8 @@ export const maxDuration = 60;
 
 const BUDGET_MS = 38_000; // visitantes y admin: margen antes del límite de la función
 const CRON_BUDGET_MS = 22_000; // cron-job.org corta a los 30 s y desactiva el job tras 25 fallos seguidos
-const MANUAL_COOLDOWN_MS = 2 * 60_000; // botón «Actualizar»: como mucho una búsqueda en Riot cada 2 min para toda la web
+const MANUAL_COOLDOWN_MS = 2 * 60_000; // botón «Actualizar»: como mucho una búsqueda de partidas en Riot cada 2 min para toda la web
+const FRESH_MS = 60_000; // el rango y «quién está en partida» no dependen de esa espera: se renuevan siempre que tengan más de 1 min
 
 // Historial de LP. El aviso de subida de división lo hace /api/alerts (un solo mensaje por ascenso, sin duplicados).
 const QT = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR', 'RANKED_PREMADE_5x5'];
@@ -33,6 +34,30 @@ async function trackElo(sb, p, entries) {
     }
     if (rows.length) await sb.from('lp_history').insert(rows);
   } catch (e) { console.error('trackElo', e?.message || e); }
+}
+
+// Rango, LP y V/D (league-v4) de las cuentas que lleven más de maxAgeMs sin mirarse, de la más antigua a la más reciente.
+// No depende de que haya partidas nuevas: Riot suele actualizar los LP antes de publicar la partida en match-v5.
+// El fallo de una cuenta no frena a las demás ni a la búsqueda de partidas. Devuelve cuántas cambiaron y cuántas fallaron.
+const rankKey = (list) => JSON.stringify((Array.isArray(list) ? list : []).map((e) => [e.queueType, e.tier, e.rank, e.leaguePoints, e.wins, e.losses].join()).sort());
+async function syncElo(sb, list, { fast, maxAgeMs, stop }) {
+  let changed = 0, failed = 0;
+  const age = (p) => Date.now() - new Date(p.updated_at || 0).getTime();
+  const due = list.filter((p) => age(p) >= maxAgeMs).sort((x, y) => age(y) - age(x));
+  const step = fast ? 4 : 1;
+  for (let i = 0; i < due.length && !stop(); i += step) {
+    await Promise.all(due.slice(i, i + step).map(async (p) => {
+      try {
+        const entries = await getLeagueEntries(p.puuid, { fast });
+        if (!entries) return;
+        const { error } = await sb.from('players').update({ ranks: entries, updated_at: new Date().toISOString() }).eq('id', p.id);
+        if (error) throw new Error(error.message);
+        await trackElo(sb, p, entries);
+        if (rankKey(p.ranks) !== rankKey(entries)) changed++;
+      } catch (e) { failed++; console.error('syncElo', p.id, e?.message || e); }
+    }));
+  }
+  return { changed, failed };
 }
 
 const seasonStartSec = () => Math.floor(new Date(process.env.SEASON_START || '2026-01-08').getTime() / 1000);
@@ -91,15 +116,15 @@ async function runInner(req, ctx) {
     return NextResponse.json({ skipped: true, busy: true, pending: pend || 0, message: 'Ya se está actualizando. Espera unos segundos.' });
   }
 
-  // Enfriamiento del botón: como mucho una búsqueda cada 2 min para toda la web (salvo si quedan partidas por descargar).
-  // Dentro de esos 2 min los datos ya están recién comprobados: se responde «al día» sin gastar cuota de Riot.
+  // Enfriamiento del botón: como mucho una búsqueda de partidas cada 2 min para toda la web (salvo si quedan partidas por descargar).
+  // Dentro de esos 2 min no se vuelven a buscar partidas, pero el rango y «quién está en partida» sí se renuevan (más abajo).
+  let recent = null;
   const { count: pendingBefore } = await sb.from('match_queue').select('*', { count: 'exact', head: true });
   if (manual && !pendingBefore) {
     const { data: mm } = await sb.from('meta').select('key,value').in('key', ['last_manual', 'last_cron']);
     const mv = Object.fromEntries((mm || []).map((r) => [r.key, Number(r.value)]));
     if (mv.last_manual && Date.now() - mv.last_manual < MANUAL_COOLDOWN_MS) {
-      const lv = await readLive(sb);
-      return NextResponse.json({ skipped: true, upToDate: true, pending: 0, checkedAt: mv.last_manual, nextAuto: nextAutoOf(mv.last_cron), live: (await withoutHiddenLive(sb, lv?.live)) || null });
+      recent = { checkedAt: mv.last_manual, nextAuto: nextAutoOf(mv.last_cron) };
     }
   }
   await sb.from('meta').upsert({ key: 'refresh_lock', value: String(Date.now()) });
@@ -125,42 +150,40 @@ async function runInner(req, ctx) {
   const tracked = players.filter((p) => p.puuid);
   const trackedSet = new Set(tracked.map((p) => p.puuid));
   const floor = seasonStartSec();
-  const touched = new Set(); // puuid de quien tiene partidas nuevas en esta pasada (su elo se renueva al momento)
 
   // Ranked 5s: su número de cola no está en la lista fija; se descubre solo (equipo completo del grupo en una cola desconocida) y se guarda aquí
   let r5ids = [];
   try { const { data: r5m } = await sb.from('meta').select('value').eq('key', 'r5_queue').maybeSingle(); r5ids = String(r5m?.value || '').split(',').map(Number).filter(Boolean); } catch {}
   const r5 = { get: () => r5ids, add: async (q) => { r5ids = [...r5ids, q]; await sb.from('meta').upsert({ key: 'r5_queue', value: r5ids.join(',') }); } };
 
-  let processed = 0, newGames = 0, queueLen = 0, liveOut = null;
+  let processed = 0, newGames = 0, queueLen = 0, liveOut = null, idsDone = true;
+  let elo = { changed: 0, failed: 0 };
+  const noteElo = () => { if (elo.failed) log.push(`No se pudo leer el rango de ${elo.failed === 1 ? '1 cuenta' : `${elo.failed} cuentas`}`); };
 
   if (manual) {
     // ── Botón «Actualizar»: primero lo que se ve al momento, a ritmo rápido ──
-    // a) Partidas nuevas de TODAS las cuentas (4 a la vez). Solo se salta una cuenta comprobada hace menos de 1 min.
-    const order = [...tracked].sort((x, y) => (x.ids_synced_at || 0) - (y.ids_synced_at || 0));
-    for (let i = 0; i < order.length; i += 4) {
-      if (timeLeft() < 20_000) break;
-      await Promise.all(order.slice(i, i + 4).map((p) => syncIds(sb, p, floor, timeLeft, 60, true)));
-    }
+    // a) Rango, LP y V/D de TODAS las cuentas, haya o no partidas nuevas. Va lo primero: si match-v5 falla o tarda, esto ya está guardado.
+    //    Con una descarga grande a medias se repasa cada 10 min, para no quitarle cuota a las partidas.
+    elo = await syncElo(sb, tracked, { fast: true, maxAgeMs: pendingBefore > 25 ? 10 * 60_000 : FRESH_MS, stop: () => timeLeft() < 20_000 || riotRoom() < 4 });
+    noteElo();
     // b) Quién está en partida ahora mismo
     //    (si se comprobó hace menos de 1 min, p. ej. en la tanda anterior de una descarga larga, se reutiliza)
     const lv = await readLive(sb);
-    if (lv && Date.now() - lv.at < 60_000) liveOut = lv;
+    if (lv && Date.now() - lv.at < FRESH_MS) liveOut = lv;
     else if (riotRoom() > tracked.length) liveOut = await checkLive(sb, { fast: true, deadline: t0 + budget - 15_000, players: tracked.map((p) => ({ id: p.id, puuid: p.puuid })) }).catch(() => null);
-    // c) Descargar las partidas nuevas. Si son pocas, a ritmo rápido; si hay una cola grande (cuenta nueva), a ritmo lento y por tandas
+    // Las partidas se buscaron hace menos de 2 min: no se repite
+    if (recent) return NextResponse.json({ skipped: true, upToDate: true, pending: 0, ...recent, eloChanged: elo.changed, log, live: (await withoutHiddenLive(sb, liveOut?.live)) || null });
+    // c) Partidas nuevas de TODAS las cuentas (4 a la vez). Solo se salta una cuenta comprobada hace menos de 1 min.
+    const order = [...tracked].sort((x, y) => (x.ids_synced_at || 0) - (y.ids_synced_at || 0));
+    for (let i = 0; i < order.length; i += 4) {
+      if (timeLeft() < 20_000 || riotRoom() < 4) { idsDone = false; break; }
+      await Promise.all(order.slice(i, i + 4).map((p) => syncIds(sb, p, floor, timeLeft, 60, true)));
+    }
+    // d) Descargar las partidas nuevas. Si son pocas, a ritmo rápido; si hay una cola grande (cuenta nueva), a ritmo lento y por tandas
     const { data: queue } = await sb.from('match_queue').select('match_id').limit(300);
     queueLen = (queue || []).length;
     const fast = queueLen <= 25;
-    ({ processed, newGames } = await processQueue(sb, queue || [], { trackedSet, r5, timeLeft, fast, touched }));
-    // d) Elo (LP, división) de quien acaba de jugar
-    for (const p of tracked.filter((p) => touched.has(p.puuid))) {
-      if (timeLeft() < 3000 || riotRoom() < 5) break;
-      const entries = await getLeagueEntries(p.puuid, { fast: true }).catch(() => null);
-      if (entries) {
-        await sb.from('players').update({ ranks: entries, updated_at: new Date().toISOString() }).eq('id', p.id);
-        await trackElo(sb, p, entries);
-      }
-    }
+    ({ processed, newGames } = await processQueue(sb, queue || [], { trackedSet, r5, timeLeft, fast }));
   } else {
     // ── Cron: repaso completo a ritmo lento (elo, maestrías, partidas, copias de builds) ──
     await sb.from('meta').upsert({ key: 'last_cron', value: String(Date.now()) });
@@ -172,17 +195,15 @@ async function runInner(req, ctx) {
       const mastFresh = p.mastery_at && Date.now() / 1000 - p.mastery_at < 6 * 3600;
       if (eloFresh && mastFresh) continue;
       if (!eloFresh) {
-        const entries = await getLeagueEntries(p.puuid);
-        if (entries) {
-          await sb.from('players').update({ ranks: entries, updated_at: new Date().toISOString() }).eq('id', p.id);
-          await trackElo(sb, p, entries);
-        }
+        const r = await syncElo(sb, [p], { fast: false, maxAgeMs: 0, stop: () => false });
+        elo.changed += r.changed; elo.failed += r.failed;
       }
       if (!mastFresh) {
         const top = await getTopMastery(p.puuid);
         if (top) await sb.from('players').update({ mastery: top.map((m) => ({ id: m.championId, level: m.championLevel, points: m.championPoints })), mastery_at: Math.floor(Date.now() / 1000) }).eq('id', p.id);
       }
     }
+    noteElo();
     // 3) IDs de partidas nuevas -> cola
     const syncedFirst = (x, y) => (x.ids_synced_at || 0) - (y.ids_synced_at || 0);
     for (const p of [...tracked].sort(syncedFirst)) {
@@ -192,7 +213,7 @@ async function runInner(req, ctx) {
     // 4) Procesar la cola de partidas con el tiempo que quede
     const { data: queue } = await sb.from('match_queue').select('match_id').limit(300);
     queueLen = (queue || []).length;
-    ({ processed, newGames } = await processQueue(sb, queue || [], { trackedSet, r5, timeLeft, fast: false, touched }));
+    ({ processed, newGames } = await processQueue(sb, queue || [], { trackedSet, r5, timeLeft, fast: false }));
   }
 
   // Duración que falte en las partidas más recientes (sección «Últimas partidas»)
@@ -217,11 +238,12 @@ async function runInner(req, ctx) {
   const { count: pending } = await sb.from('match_queue').select('*', { count: 'exact', head: true });
   const now = Date.now();
   if (!pending) await sb.from('meta').upsert({ key: 'last_refresh', value: String(now) });
-  if (manual) await sb.from('meta').upsert({ key: 'last_manual', value: String(now) });
-  await sb.from('meta').delete().eq('key', 'refresh_error'); // ejecución sin fallos: se borra el último error
+  if (manual && idsDone) await sb.from('meta').upsert({ key: 'last_manual', value: String(now) });
+  if (elo.failed) await sb.from('meta').upsert({ key: 'refresh_error', value: JSON.stringify({ at: now, msg: `league-v4: ${elo.failed} cuentas sin actualizar` }) });
+  else await sb.from('meta').delete().eq('key', 'refresh_error'); // ejecución sin fallos: se borra el último error
   let nextAuto = null;
   if (manual) { const { data: lc } = await sb.from('meta').select('value').eq('key', 'last_cron').maybeSingle(); nextAuto = nextAutoOf(Number(lc?.value)); }
-  return NextResponse.json({ processed, newGames, pending: pending || 0, backfilled, log, checkedAt: now, nextAuto, live: (await withoutHiddenLive(sb, liveOut?.live)) || null });
+  return NextResponse.json({ processed, newGames, eloChanged: elo.changed, pending: pending || 0, backfilled, log, checkedAt: now, nextAuto, live: (await withoutHiddenLive(sb, liveOut?.live)) || null });
 }
 
 // Próxima pasada del cron (cron-job.org cada CRON_EVERY_MIN minutos, 30 por defecto)
@@ -295,10 +317,11 @@ async function fillDurations(sb, groups, timeLeft, fast) {
 }
 
 // Descarga y guarda las partidas de la cola. Devuelve cuántas se procesaron y cuántas cuentan en la web (sin ARAM ni remakes).
-async function processQueue(sb, queue, { trackedSet, r5, timeLeft, fast, touched }) {
+async function processQueue(sb, queue, { trackedSet, r5, timeLeft, fast }) {
   let processed = 0, newGames = 0;
   for (const { match_id } of queue) {
     if (timeLeft() < 3000) break;
+    if (fast && riotRoom() < 1) break; // cuota agotada: esperar aquí pasaría del límite de la función; sigue en la próxima tanda
     const m = await getMatch(match_id, { fast });
     let isR5 = false;
     if (m?.info && !ALLOWED_QUEUES.includes(m.info.queueId)) {
@@ -333,7 +356,7 @@ async function processQueue(sb, queue, { trackedSet, r5, timeLeft, fast, touched
           if (e2 && /build/i.test(e2.message)) ({ error: e2 } = await sb.from('participants').upsert(rows.map(({ build, ...r }) => r), { onConflict: 'match_id,puuid' }));
           if (e2) throw new Error(`Guardando jugadores de ${match_id}: ${e2.message}`);
           // La web no cuenta ARAM: solo se avisa de partidas nuevas de los modos que se ven
-          if (WEB_QUEUES.includes(info.queueId) || isR5) { newGames++; rows.forEach((r) => touched.add(r.puuid)); }
+          if (WEB_QUEUES.includes(info.queueId) || isR5) newGames++;
         }
         // Builds de los 10 jugadores (para el Recomendador). Viene en la misma partida: no gasta peticiones extra a Riot.
         // También ARAM (450): la app aprende qué se compra en el Abismo de los Lamentos

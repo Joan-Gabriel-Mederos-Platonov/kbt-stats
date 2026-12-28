@@ -29,7 +29,9 @@ Next.js + Supabase, pensada para desplegar en Vercel.
   `https://TU-APP.vercel.app/api/refresh?key=TU_CRON_SECRET`
 
 - Además, cada vez que un miembro con sesión abre o recarga la web se buscan partidas nuevas en segundo plano
-  (como mucho una búsqueda en Riot cada 2 minutos para toda la web, para no gastar la cuota de la clave).
+  (como mucho una búsqueda de partidas en Riot cada 2 minutos para toda la web, para no gastar la cuota de la clave).
+- El rango (LP, V/D) y «en partida» no dependen de esa búsqueda: al abrir la web o pulsar «Actualizar» se renuevan
+  siempre que tengan más de 1 minuto, aunque Riot aún no haya publicado la partida.
 
 ## Últimas partidas
 Ejecuta `ultimas-partidas.sql` una vez en Supabase para que la sección enseñe también la duración de cada partida.

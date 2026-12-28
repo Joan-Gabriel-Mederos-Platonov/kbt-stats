@@ -174,15 +174,16 @@ async function compute(req) {
   if (!gate.ok) return NextResponse.json({ error: gate.reason === 'hidden' ? HIDDEN_MSG : gate.reason === 'maintenance' ? 'La web está en mantenimiento.' : 'Web privada: inicia sesión como miembro.', locked: true, reason: gate.reason }, { status: 401 });
   const gid = Number(new URL(req.url).searchParams.get('group')) || null;
 
-  // Caché corta en memoria: se reutiliza mientras no haya datos nuevos (cambia la última actualización
-  // o la cola de partidas) y como mucho 10 min. El administrador siempre ve los datos recién calculados.
-  const [{ data: lr }, { count: pending }, hidden] = await Promise.all([
+  // Caché corta en memoria: se reutiliza mientras no haya datos nuevos (cambia la última actualización,
+  // el rango de alguna cuenta o la cola de partidas) y como mucho 10 min. El administrador siempre ve los datos recién calculados.
+  const [{ data: lr }, { count: pending }, hidden, { data: le }] = await Promise.all([
     sb.from('meta').select('value').eq('key', 'last_refresh').maybeSingle(),
     sb.from('match_queue').select('*', { count: 'exact', head: true }),
     hiddenIds(sb),
+    sb.from('players').select('updated_at').order('updated_at', { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
   ]);
   const lastRefresh = lr ? Number(lr.value) : null;
-  const sig = `${lastRefresh}|${pending || 0}|${[...hidden].sort().join(',')}`; // ocultar o reactivar a alguien renueva la caché
+  const sig = `${lastRefresh}|${le?.updated_at || ''}|${pending || 0}|${[...hidden].sort().join(',')}`; // ocultar o reactivar a alguien renueva la caché
   const cache = (globalThis.__KBT_STATS ||= {});
   const hit = cache[gid || 0];
   if (hit && hit.sig === sig && Date.now() - hit.t < 600000 && !isAdmin(req)) return NextResponse.json(hit.body);

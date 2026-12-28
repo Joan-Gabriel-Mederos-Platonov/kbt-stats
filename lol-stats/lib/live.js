@@ -9,8 +9,11 @@ export async function readLive(sb) {
 
 // fast: ritmo rápido (botón). deadline: hora límite (ms); si se acaba, se guarda lo comprobado y lo demás se queda como estaba.
 export async function checkLive(sb, { fast = false, deadline = Date.now() + 40_000, players = null } = {}) {
-  const list = players || (await sb.from('players').select('id,puuid').not('puuid', 'is', null)).data || [];
+  const started = Date.now();
+  const all = players || (await sb.from('players').select('id,puuid').not('puuid', 'is', null)).data || [];
   const prev = (await readLive(sb))?.live || {};
+  // Primero quien figura en partida: si no da tiempo a mirar a todos, que nadie se quede «en partida» sin comprobarlo
+  const list = [...all].sort((a, b) => !!prev[b.id] - !!prev[a.id]);
   const live = {};
   let complete = true;
   // En el ritmo rápido se preguntan 4 cuentas a la vez (el límite de Riot lo controla lib/riot.js)
@@ -28,8 +31,11 @@ export async function checkLive(sb, { fast = false, deadline = Date.now() + 40_0
       live[p.id] = { champ: me?.championId || null, queue: g.gameQueueConfigId || null, start: g.gameStartTime || null };
     }));
   }
-  // Si no dio tiempo a mirar a todos, la hora no se renueva del todo: así /api/live volverá a comprobar pronto
-  const out = { at: complete ? Date.now() : Date.now() - 120_000, live };
+  // Si mientras tanto terminó otra comprobación que empezó después (el botón, a ritmo rápido), vale la suya: esta ya es más antigua
+  const cur = await readLive(sb);
+  if (cur && cur.at > started) return cur;
+  // La hora es la del inicio. Si no dio tiempo a mirar a todos, la hora no se renueva del todo: así /api/live volverá a comprobar pronto
+  const out = { at: complete ? started : started - 120_000, live };
   await sb.from('meta').upsert({ key: 'live', value: JSON.stringify(out) });
   return out;
 }

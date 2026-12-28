@@ -215,7 +215,7 @@ export default function Home() {
     try { const saved = sessionStorage.getItem('adminpw'); const r = await fetch('/api/live', { cache: 'no-store', headers: saved ? { 'x-admin-password': saved } : {} }); const d = await r.json(); setLive(d.live || {}); } catch {}
   }, []);
 
-  // Botón «Actualizar»: busca al momento partidas nuevas de todas las cuentas y quién está jugando,
+  // Botón «Actualizar»: renueva al momento el rango (LP, V/D) de todas las cuentas y quién está jugando, busca partidas nuevas
   // y vuelve a cargar todo lo que sale de las partidas (KDA, winrate, clasificación…). Si no hay nada nuevo, lo dice.
   // auto: la misma búsqueda al cargar la página, sin avisos grandes (solo el indicador de «Últimas partidas»).
   async function refresh(auto = false) {
@@ -233,7 +233,7 @@ export default function Home() {
       return n ? ` ${n === 1 ? '1 jugador está' : `${n} jugadores están`} en partida ahora.` : '';
     };
     try {
-      let fails = 0, waits = 0, added = 0;
+      let fails = 0, waits = 0, added = 0, ranks = 0;
       for (let i = 0; i < 60; i++) {
         const r = await fetch('/api/refresh', { method: 'POST', headers: adminOk ? { 'x-admin-password': pw } : {} }).catch(() => null);
         const text = r ? await r.text() : '';
@@ -260,10 +260,14 @@ export default function Home() {
           continue;
         }
         if (d.live) setLive(d.live);
+        else if (!d.pending) loadLive(); // el servidor no pudo mirarlo en esta tanda: que no se quede un «en partida» antiguo
+        ranks += d.eloChanged || 0;
+        const rankTxt = ranks ? `LP y V/D actualizados en ${ranks === 1 ? '1 cuenta' : `${ranks} cuentas`}. ` : '';
+        const logTxt = d.log?.length ? ` ${d.log.join(' · ')}.` : '';
         if (d.upToDate) {
-          const fresh = auto && data?.lastRefresh >= d.checkedAt; // lo recién cargado ya incluye esa comprobación
-          await Promise.all([fresh ? null : reload(), d.live ? null : loadLive()]);
-          say(`Todo actualizado: se comprobó ${ago(Date.now() - d.checkedAt)} y no hace falta repetir.${liveTxt(d.live)}${nextTxt(d.nextAuto)}`);
+          const fresh = auto && !ranks && data?.lastRefresh >= d.checkedAt; // lo recién cargado ya incluye esa comprobación
+          if (!fresh) await reload();
+          say(`${rankTxt || 'Todo actualizado. '}Las partidas se buscaron ${ago(Date.now() - d.checkedAt)}.${liveTxt(d.live)}${logTxt}${nextTxt(d.nextAuto)}`);
           break;
         }
         added += d.newGames || 0;
@@ -271,15 +275,21 @@ export default function Home() {
         if (!d.pending) {
           const head = added
             ? `Listo: ${added === 1 ? '1 partida nueva' : `${added} partidas nuevas`}. Clasificación, KDA y winrate al día.`
+            : rankTxt ? `${rankTxt}Riot todavía no ha publicado partidas nuevas.`
             : 'Todo actualizado: no hay partidas nuevas desde la última comprobación.';
           if (added) end = { state: 'ok', text: added === 1 ? '1 partida nueva' : `${added} partidas nuevas` };
-          say(`${head}${liveTxt(d.live)}${d.log?.length ? ` ${d.log.join(' · ')}` : ''}${nextTxt(d.nextAuto)}`);
+          say(`${head}${liveTxt(d.live)}${logTxt}${nextTxt(d.nextAuto)}`);
           break;
         }
         say(`Descargando partidas… quedan ${d.pending}`);
         setSync({ state: 'busy', text: `Descargando partidas… quedan ${d.pending}` });
+        if (!d.processed) await new Promise((res) => setTimeout(res, 5000)); // cuota de Riot agotada: se le da un respiro
       }
-    } catch (e) { say(`Error: ${e.message}`); end = { state: 'err', text: 'No se pudieron buscar partidas nuevas' }; }
+    } catch (e) {
+      // Aunque falle la búsqueda de partidas, el rango y quién está jugando pueden haberse guardado ya
+      await Promise.all([reload(), loadLive()]).catch(() => {});
+      say(`Error: ${e.message}`); end = { state: 'err', text: 'No se pudieron buscar partidas nuevas' };
+    }
     setSync(end);
     setNow(Date.now());
     setBusy(false);
